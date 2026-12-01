@@ -12,3 +12,9 @@ __pycache__/
 *.parquet
 !tests/fixtures/*.csv
 !reports/*.csv
+!benchmarks/resultados.csv
+
+# Credenciais (nunca versionar)
+.env
+.streamlit/secrets.toml
+supabase/.temp/
