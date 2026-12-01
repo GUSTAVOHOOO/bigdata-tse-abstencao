@@ -12,3 +12,6 @@ nbconvert==7.17.2
 pytest==9.2.0
 pypandoc_binary==1.17
 ipykernel==7.4.0
+psycopg[binary]==3.3.9
+pymongo==4.20.2
+python-dotenv==1.2.4
