@@ -25,14 +25,14 @@ Configuração do cluster local usado na Etapa 2 do projeto. Todos os serviços 
 
 | Serviço | Papel | Limite Docker (`mem_limit`) | Recursos YARN / JVM | Porta no host | Volumes principais |
 |---|---|---|---|---|---|
-| `namenode` | HDFS NameNode | 1g | `HADOOP_HEAPSIZE_MAX=512m` | `9870` (Web UI) | `namenode_data:/hadoop/dfs/name` |
+| `namenode` | HDFS NameNode | 1g | `HADOOP_HEAPSIZE_MAX=512m` | `127.0.0.1:9870` (Web UI) | `namenode_data:/hadoop/dfs/name` |
 | `datanode1` | HDFS DataNode 1 | 768m | `HADOOP_HEAPSIZE_MAX=384m` | — | `datanode1_data:/hadoop/dfs/data` |
 | `datanode2` | HDFS DataNode 2 | 768m | `HADOOP_HEAPSIZE_MAX=384m` | — | `datanode2_data:/hadoop/dfs/data` |
-| `resourcemanager` | YARN ResourceManager | 1g | `HADOOP_HEAPSIZE_MAX=512m` | `8088` (Web UI) | — |
+| `resourcemanager` | YARN ResourceManager | 1g | `HADOOP_HEAPSIZE_MAX=512m` | `127.0.0.1:8088` (Web UI) | — |
 | `nodemanager1` | YARN NodeManager 1 | 3.5g | 3072 MB, 2 vcores (`HEAP=384m`) | — | `.:/repo` |
 | `nodemanager2` | YARN NodeManager 2 | 3.5g | 3072 MB, 2 vcores (`HEAP=384m`) | — | `.:/repo` |
-| `historyserver` | Spark History Server | 512m | `SPARK_DAEMON_MEMORY=384m` | `18080` (Web UI) | — |
-| `jupyter` | Driver Spark / JupyterLab / Pandas | 6g | `spark.driver.memory=1500m` | `8888` (sem token) | `.:/repo`, `metastore_data:/metastore` |
+| `historyserver` | Spark History Server | 512m | `SPARK_DAEMON_MEMORY=384m` | `127.0.0.1:18080` (Web UI) | — |
+| `jupyter` | Driver Spark / JupyterLab / Pandas | 6g | `spark.driver.memory=1500m` | `127.0.0.1:8888` (sem token) | `.:/repo`, `metastore_data:/metastore` |
 
 Os limites do Docker Compose permitem sobrealocação porque o `jupyter` (6g, usado nos benchmarks de pandas) e os executores YARN não atingem o pico ao mesmo tempo.
 
@@ -48,9 +48,14 @@ Os limites do Docker Compose permitem sobrealocação porque o `jupyter` (6g, us
   - `yarn.nodemanager.vmem-check-enabled = false` (desliga a checagem de memória virtual em contêiner).
   - `PYTHONPATH=/repo` montado e repassado aos executores para importação dos módulos em `src/`.
 - **Spark (`spark/conf/spark-defaults.conf`):**
-  - `spark.master = yarn` (`deployMode = client`), `spark.driver.memory = 1500m`, `spark.executor.memory = 1g`, `spark.executor.cores = 1`, `spark.executor.instances = 4` (com 384 MB de overhead padrão por executor e 1 ApplicationMaster, o YARN aloca 3 executores simultâneos dentro dos 6144 MB do cluster).
+  - `spark.master = yarn` (`deployMode = client`), `spark.driver.memory = 1500m`, `spark.executor.memory = 1g`, `spark.executor.memoryOverhead = 256m`, `spark.executor.cores = 1`, `spark.executor.instances = 4`, `spark.yarn.am.memory = 384m`, `spark.yarn.am.memoryOverhead = 128m` (os 4 executores de 1280 MB + 1 ApplicationMaster de 512 MB cabem nos 6144 MB dos dois NodeManagers).
   - `spark.eventLog.enabled = true`, logs em `hdfs://namenode:9000/spark-logs`.
   - Catálogo Hive (`spark.sql.catalogImplementation = hive`) com warehouse em `hdfs://namenode:9000/datalake/gold/_warehouse` e metastore Derby persistido no volume `/metastore`.
+
+## Notas operacionais
+
+- O metastore Derby embarcado aceita apenas uma JVM por vez: feche a `SparkSession` do notebook antes de rodar scripts que usem Hive.
+- Para zerar o HDFS do zero, use `docker compose down -v` (remove todos os volumes juntos; apagar só o volume do NameNode deixa os DataNodes com `clusterID` incompatível).
 
 ## Verificação real do cluster
 
@@ -131,9 +136,9 @@ nodemanager2:38965	        RUNNING	nodemanager2:8042	                           
 ### Smoke test (`docker compose exec jupyter python /repo/scripts/cluster_smoke.py`)
 
 ```text
-applicationId: application_1796166754975_0002
+applicationId: application_1796167254931_0001
 contagem: 1000000
-executores_ativos: 3
+executores_ativos: 4
 replicacao_hdfs: 2
 databases: ['default']
 ```

@@ -23,7 +23,7 @@ services:
     environment:
       HADOOP_HEAPSIZE_MAX: 512m
     ports:
-      - "9870:9870"
+      - "127.0.0.1:9870:9870"
     volumes:
       - ./hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
       - ./hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
@@ -97,7 +97,7 @@ services:
     environment:
       HADOOP_HEAPSIZE_MAX: 512m
     ports:
-      - "8088:8088"
+      - "127.0.0.1:8088:8088"
     depends_on:
       namenode:
         condition: service_healthy
@@ -169,7 +169,7 @@ services:
     environment:
       SPARK_DAEMON_MEMORY: 384m
     ports:
-      - "18080:18080"
+      - "127.0.0.1:18080:18080"
     depends_on:
       namenode:
         condition: service_healthy
@@ -189,7 +189,7 @@ services:
     environment:
       PYTHONPATH: /repo
     ports:
-      - "8888:8888"
+      - "127.0.0.1:8888:8888"
     depends_on:
       namenode:
         condition: service_healthy
