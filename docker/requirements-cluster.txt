@@ -1,0 +1,16 @@
+pyspark==3.5.5
+numpy<2
+pandas>=2.2,<3
+pyarrow>=15,<20
+duckdb
+psycopg[binary]
+pymongo
+python-dotenv
+psutil
+jupyterlab
+nbconvert
+pytest
+matplotlib
+seaborn
+plotly
+requests

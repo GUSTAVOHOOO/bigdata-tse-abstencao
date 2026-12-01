@@ -1,0 +1,8 @@
+# Enviar apenas o minimo necessario ao contexto de build (evita data/, .venv/ e .env)
+*
+!docker/
+!docker/**
+!hdfs/conf/
+!hdfs/conf/**
+!spark/conf/
+!spark/conf/**

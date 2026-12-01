@@ -1,0 +1,229 @@
+x-cluster-base: &cluster-base
+  image: bigdata-tse-cluster:latest
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  networks:
+    - bigdata_net
+  restart: unless-stopped
+  volumes:
+    - ./hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+    - ./hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+    - ./hdfs/conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+    - ./hdfs/conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+    - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+
+services:
+  namenode:
+    <<: *cluster-base
+    container_name: namenode
+    hostname: namenode
+    command: ["namenode"]
+    mem_limit: 1g
+    environment:
+      HADOOP_HEAPSIZE_MAX: 512m
+    ports:
+      - "9870:9870"
+    volumes:
+      - ./hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hdfs/conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./hdfs/conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - namenode_data:/hadoop/dfs/name
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9870/jmx?qry=Hadoop:service=NameNode,name=NameNodeStatus >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  datanode1:
+    <<: *cluster-base
+    container_name: datanode1
+    hostname: datanode1
+    command: ["datanode"]
+    mem_limit: 768m
+    environment:
+      HADOOP_HEAPSIZE_MAX: 384m
+    depends_on:
+      namenode:
+        condition: service_healthy
+    volumes:
+      - ./hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hdfs/conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./hdfs/conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - datanode1_data:/hadoop/dfs/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9864/jmx?qry=Hadoop:service=DataNode,name=DataNodeInfo >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  datanode2:
+    <<: *cluster-base
+    container_name: datanode2
+    hostname: datanode2
+    command: ["datanode"]
+    mem_limit: 768m
+    environment:
+      HADOOP_HEAPSIZE_MAX: 384m
+    depends_on:
+      namenode:
+        condition: service_healthy
+    volumes:
+      - ./hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hdfs/conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./hdfs/conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - datanode2_data:/hadoop/dfs/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9864/jmx?qry=Hadoop:service=DataNode,name=DataNodeInfo >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  resourcemanager:
+    <<: *cluster-base
+    container_name: resourcemanager
+    hostname: resourcemanager
+    command: ["resourcemanager"]
+    mem_limit: 1g
+    environment:
+      HADOOP_HEAPSIZE_MAX: 512m
+    ports:
+      - "8088:8088"
+    depends_on:
+      namenode:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8088/ws/v1/cluster/info >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  nodemanager1:
+    <<: *cluster-base
+    container_name: nodemanager1
+    hostname: nodemanager1
+    command: ["nodemanager"]
+    mem_limit: 3.5g
+    environment:
+      HADOOP_HEAPSIZE_MAX: 384m
+      PYTHONPATH: /repo
+    depends_on:
+      resourcemanager:
+        condition: service_healthy
+    volumes:
+      - ./hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hdfs/conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./hdfs/conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - .:/repo
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8042/ws/v1/node/info >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  nodemanager2:
+    <<: *cluster-base
+    container_name: nodemanager2
+    hostname: nodemanager2
+    command: ["nodemanager"]
+    mem_limit: 3.5g
+    environment:
+      HADOOP_HEAPSIZE_MAX: 384m
+      PYTHONPATH: /repo
+    depends_on:
+      resourcemanager:
+        condition: service_healthy
+    volumes:
+      - ./hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hdfs/conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./hdfs/conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - .:/repo
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8042/ws/v1/node/info >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  historyserver:
+    <<: *cluster-base
+    container_name: historyserver
+    hostname: historyserver
+    command: ["historyserver"]
+    mem_limit: 512m
+    environment:
+      SPARK_DAEMON_MEMORY: 384m
+    ports:
+      - "18080:18080"
+    depends_on:
+      namenode:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:18080/api/v1/applications >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 25s
+
+  jupyter:
+    <<: *cluster-base
+    container_name: jupyter
+    hostname: jupyter
+    command: ["jupyter"]
+    mem_limit: 6g
+    environment:
+      PYTHONPATH: /repo
+    ports:
+      - "8888:8888"
+    depends_on:
+      namenode:
+        condition: service_healthy
+      datanode1:
+        condition: service_healthy
+      datanode2:
+        condition: service_healthy
+      resourcemanager:
+        condition: service_healthy
+      nodemanager1:
+        condition: service_healthy
+      nodemanager2:
+        condition: service_healthy
+    volumes:
+      - ./hdfs/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hdfs/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hdfs/conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./hdfs/conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - .:/repo
+      - metastore_data:/metastore
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8888/api/status >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+networks:
+  bigdata_net:
+    driver: bridge
+
+volumes:
+  namenode_data:
+  datanode1_data:
+  datanode2_data:
+  metastore_data:

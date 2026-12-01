@@ -15,6 +15,34 @@ Projeto da disciplina de Big Data sobre comparecimento e abstenção nas eleiç�
 | `tests/` | Testes com pytest e uma amostra pequena do TSE em `tests/fixtures/`. |
 | `docs/` | Planos de trabalho do projeto. |
 
+## Subir o ambiente
+
+A Etapa 2 roda em um cluster local Hadoop (HDFS + YARN) e Spark em Docker Compose, com oito serviços (`namenode`, `datanode1`, `datanode2`, `resourcemanager`, `nodemanager1`, `nodemanager2`, `historyserver` e `jupyter`). O repositório fica montado em `/repo` dentro do `jupyter` e dos `nodemanagers` (incluindo o `.env` local, que permanece fora do Git).
+
+1. Construir a imagem e subir o cluster em segundo plano (na primeira subida o NameNode é formatado automaticamente e os diretórios `/spark-logs` e `/datalake` são criados no HDFS):
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+2. Conferir a saúde dos serviços e rodar o smoke test (grava e lê 1 milhão de linhas em `hdfs:///tmp/smoke`, valida o metastore Hive/Derby e verifica executores e replicação):
+
+   ```bash
+   docker compose ps
+   docker compose exec jupyter python /repo/scripts/cluster_smoke.py
+   docker compose exec namenode hdfs dfsadmin -report
+   docker compose exec resourcemanager yarn node -list
+   ```
+
+3. Interfaces web disponíveis enquanto o cluster estiver no ar:
+
+   - **JupyterLab (sem token):** `http://localhost:8888`
+   - **HDFS NameNode:** `http://localhost:9870`
+   - **YARN ResourceManager:** `http://localhost:8088`
+   - **Spark History Server:** `http://localhost:18080`
+
+4. Para parar o cluster preservando os dados no HDFS e no metastore, use `docker compose stop` (ou `docker compose down`; evite `-v` se quiser manter os volumes). Detalhes de memória, núcleos, versões e saídas de verificação estão em [hdfs/README.md](hdfs/README.md).
+
 ## Como reproduzir
 
 Os comandos abaixo usam o Git Bash no Windows, onde o Python do ambiente fica em `.venv/Scripts/python.exe`. No Linux ou no macOS, troque por `.venv/bin/python`. Todos rodam a partir da raiz do repositório.
