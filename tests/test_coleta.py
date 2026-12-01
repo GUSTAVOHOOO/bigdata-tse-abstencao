@@ -10,6 +10,7 @@ import requests
 from src import coleta
 
 FIXTURE = Path(__file__).parent / "fixtures" / "amostra_tse.csv"
+FIXTURE_2014 = Path(__file__).parent / "fixtures" / "amostra_tse_2014.csv"
 
 
 def _zip_bytes() -> bytes:
@@ -164,3 +165,12 @@ def test_esquemas_diferentes_unificam(tmp_path):
     por_ano = dict(zip(tab["ano"].to_pylist(), tab["QT_COMPARECIMENTO_TTE"].to_pylist()))
     assert por_ano[2018] is None
     assert por_ano[2024] == "1"
+
+
+def test_parquet_fixture_2014(tmp_path):
+    n = coleta.csv_para_parquet([FIXTURE_2014], 2014, destino=tmp_path)
+    assert n == 200
+    tab = coleta.ler_bronze(tmp_path).to_table()
+    assert tab.num_rows == 200
+    assert set(tab["ano"].to_pylist()) == {2014}
+    assert "LÊ E ESCREVE" in set(tab["DS_GRAU_ESCOLARIDADE"].to_pylist())

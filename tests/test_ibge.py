@@ -129,3 +129,55 @@ def test_pib_ano_eleicao_usa_censo_2022():
     linha_2022 = df[df["ano"] == 2022].iloc[0]
     assert linha_2022["ano_eleicao"] == 2022
     assert linha_2022["pib_per_capita"] == 2000.0
+
+
+def test_populacao_anos_antigos():
+    def fake_get_sidra(url, timeout=None, **_):
+        anos_url = url.rsplit("/p/", 1)[1].split(",")
+        if "/t/6579/" in url:
+            corpo = [CABECALHO_SIDRA] + [
+                {"V": "10000", "D1C": f"{1100000 + i:07d}", "D3C": a}
+                for a in anos_url
+                for i in range(5570)
+            ]
+        elif "/t/4709/" in url:
+            corpo = [CABECALHO_SIDRA, {"V": "10000", "D1C": "1100000", "D3C": "2022"}]
+        else:
+            raise AssertionError(f"URL inesperada: {url}")
+        r = MagicMock()
+        r.raise_for_status.return_value = None
+        r.json.return_value = corpo
+        return r
+
+    with patch("src.ibge.requests.get", side_effect=fake_get_sidra):
+        df = ibge.populacao_municipios([2012, 2014, 2016])
+
+    for ano in (2012, 2014, 2016):
+        sub = df[df["ano"] == ano]
+        assert len(sub) >= 5500
+        assert (sub["fonte_populacao"] == "estimativa_6579").all()
+
+
+def test_pib_anos_antigos_e_2023_para_2024():
+    assert ibge.ANOS_PIB == [2012, 2014, 2016, 2018, 2020, 2022, 2023]
+    assert ibge.ANO_ELEICAO == {2023: 2024}
+    rotas = {
+        "/t/5938/": [CABECALHO_SIDRA,
+                     {"V": "500", "D1C": "1100015", "D3C": "2012"},
+                     {"V": "600", "D1C": "1100015", "D3C": "2014"},
+                     {"V": "700", "D1C": "1100015", "D3C": "2016"},
+                     {"V": "1000", "D1C": "1100015", "D3C": "2023"}],
+        "/t/6579/": [CABECALHO_SIDRA,
+                     {"V": "250", "D1C": "1100015", "D3C": "2012"},
+                     {"V": "300", "D1C": "1100015", "D3C": "2014"},
+                     {"V": "350", "D1C": "1100015", "D3C": "2016"}],
+        "/t/4709/": [CABECALHO_SIDRA,
+                     {"V": "500", "D1C": "1100015", "D3C": "2022"}],
+    }
+    with patch("src.ibge.requests.get", side_effect=_fake_get(rotas)):
+        df = ibge.pib_municipios()
+    por_ano = df.set_index("ano")
+    assert por_ano.loc[2012, "ano_eleicao"] == 2012 and por_ano.loc[2012, "pib_per_capita"] == 2000.0
+    assert por_ano.loc[2014, "ano_eleicao"] == 2014 and por_ano.loc[2014, "pib_per_capita"] == 2000.0
+    assert por_ano.loc[2016, "ano_eleicao"] == 2016 and por_ano.loc[2016, "pib_per_capita"] == 2000.0
+    assert por_ano.loc[2023, "ano_eleicao"] == 2024 and por_ano.loc[2023, "pib_per_capita"] == 2000.0

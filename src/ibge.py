@@ -21,14 +21,14 @@ IBGE = BRONZE / "ibge"
 TIMEOUT = 120
 
 URL_POP_ESTIMATIVA = ("https://apisidra.ibge.gov.br/values/t/6579/n6/all/v/9324/"
-                      "p/2018,2020,2021,2024")
+                      "p/2012,2014,2016,2018,2020,2021,2024")
 URL_POP_CENSO = "https://apisidra.ibge.gov.br/values/t/4709/n6/all/v/93/p/2022"
-URL_PIB = "https://apisidra.ibge.gov.br/values/t/5938/n6/all/v/37/p/2018,2020,2022,2023"
+URL_PIB = "https://apisidra.ibge.gov.br/values/t/5938/n6/all/v/37/p/2012,2014,2016,2018,2020,2022,2023"
 URL_LOCALIDADES = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios"
 URL_DEPARA = ("https://raw.githubusercontent.com/betafcc/Municipios-Brasileiros-TSE/"
               "master/municipios_brasileiros_tse.csv")
 
-ANOS_PIB: list[int] = [2018, 2020, 2022, 2023]
+ANOS_PIB: list[int] = [2012, 2014, 2016, 2018, 2020, 2022, 2023]
 ANO_ELEICAO: dict[int, int] = {2023: 2024}  # PIB de 2023 entra no cruzamento da eleicao de 2024
 _AUSENTE = ["...", "-", "X"]  # marcadores do SIDRA para dado indisponivel
 
@@ -86,9 +86,9 @@ def _ano_origem(ano: int, disponiveis: list[int]) -> int:
 def populacao_municipios(anos: list[int] = ANOS) -> pd.DataFrame:
     """Populacao por municipio e ano de eleicao.
 
-    Fontes diretas: estimativa (6579) para 2018, 2020, 2021 e 2024; Censo 2022 (4709) para 2022.
-    Anos sem fonte direta usam o ano disponivel mais proximo, e fonte_populacao registra
-    qual ano foi usado (ex.: "censo_4709_2022" para 2023).
+    Fontes diretas: estimativa (6579) para 2012, 2014, 2016, 2018, 2020, 2021 e 2024;
+    Censo 2022 (4709) para 2022. Anos sem fonte direta usam o ano disponivel mais proximo,
+    e fonte_populacao registra qual ano foi usado (ex.: "censo_4709_2022" para 2023).
     """
     base = _cache("populacao_municipios", _gerar_populacao_base)
     disponiveis = sorted(int(a) for a in base["ano"].unique())
@@ -163,7 +163,10 @@ def depara_tse_ibge() -> pd.DataFrame:
 
 
 def main(argv: list[str] | None = None) -> None:
-    argparse.ArgumentParser(description="Baixa as tabelas do IBGE para data/bronze/ibge").parse_args(argv)
+    p = argparse.ArgumentParser(description="Baixa as tabelas do IBGE para data/bronze/ibge")
+    p.add_argument("--forcar", action="store_true",
+                   help="refaz o download mesmo se o parquet em cache ja existir")
+    args = p.parse_args(argv)
     tabelas = {
         "populacao_municipios": populacao_municipios,
         "pib_municipios": pib_municipios,
@@ -171,6 +174,8 @@ def main(argv: list[str] | None = None) -> None:
         "depara_tse_ibge": depara_tse_ibge,
     }
     for nome, func in tabelas.items():
+        if args.forcar:
+            (IBGE / f"{nome}.parquet").unlink(missing_ok=True)
         df = func()
         print(f"{nome}: {len(df)} linhas")
 

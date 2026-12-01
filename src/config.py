@@ -10,7 +10,7 @@ REPORTS = RAIZ / "reports"
 FIGURAS = REPORTS / "figuras"
 TSE_BRONZE = BRONZE / "tse"
 
-ANOS: list[int] = [2018, 2020, 2022, 2024]
+ANOS: list[int] = [2012, 2014, 2016, 2018, 2020, 2022, 2024]
 
 URL_TSE = "https://cdn.tse.jus.br/estatistica/sead/odsele/perfil_comparecimento_abstencao/perfil_comparecimento_abstencao_{ano}.zip"
 

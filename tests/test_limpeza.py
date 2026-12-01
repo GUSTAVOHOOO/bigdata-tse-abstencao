@@ -1,16 +1,22 @@
 """Testes das funções de limpeza, integração IBGE e camada silver."""
+from datetime import date
+from pathlib import Path
+
 import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
+from src import limpeza as mod_limpeza
 from src.config import ANOS
 from src.limpeza import (
+    COLUNAS_2024,
     DATAS_TURNO,
     LogLimpeza,
     agregar_por_chave,
     derivar,
     harmonizar_anos,
     integrar_ibge,
+    limpar_particao,
     marcar_inconsistentes,
     padronizar_colunas,
     remover_perfil_2024,
@@ -19,6 +25,8 @@ from src.limpeza import (
     tratar_sentinelas,
     valores_ausentes,
 )
+
+FIXTURE_2014 = Path(__file__).parent / "fixtures" / "amostra_tse_2014.csv"
 
 
 def _celula(**kw) -> dict:
@@ -227,3 +235,61 @@ def test_salvar_silver_particiona_e_substitui(tmp_path):
     assert arquivos == ["ano=2022/sg_uf=MG/parte-0.parquet", "ano=2022/sg_uf=SP/parte-0.parquet"]
     t = pq.read_table(tmp_path / "ano=2022" / "sg_uf=MG" / "parte-0.parquet")
     assert "ano" not in t.column_names and t.num_rows == 1
+
+
+def test_tipo_eleicao_anos_antigos():
+    from src.limpeza import tipo_eleicao
+
+    assert tipo_eleicao(2012) == "municipal"
+    assert tipo_eleicao(2014) == "geral"
+    assert tipo_eleicao(2016) == "municipal"
+    assert tipo_eleicao(2018) == "geral"
+    assert tipo_eleicao(2020) == "municipal"
+    assert tipo_eleicao(2022) == "geral"
+    assert tipo_eleicao(2024) == "municipal"
+
+    df = pd.DataFrame([_celula(ano=2012), _celula(ano=2014), _celula(ano=2016)])
+    r = derivar(df)
+    assert r["tipo_eleicao"].astype(str).tolist() == ["municipal", "geral", "municipal"]
+
+
+def test_datas_turno_antigas():
+    assert ANOS == [2012, 2014, 2016, 2018, 2020, 2022, 2024]
+    assert DATAS_TURNO[2012] == {1: date(2012, 10, 7), 2: date(2012, 10, 28)}
+    assert DATAS_TURNO[2014] == {1: date(2014, 10, 5), 2: date(2014, 10, 26)}
+    assert DATAS_TURNO[2016] == {1: date(2016, 10, 2), 2: date(2016, 10, 30)}
+
+
+def test_limpar_particao_layout_2014(monkeypatch):
+    depara = pd.DataFrame({"cd_municipio_tse": ["01007"], "cd_municipio_ibge": ["1200138"]})
+    populacao = pd.DataFrame({"cd_municipio_ibge": ["1200138"], "ano": [2014], "populacao": [9173],
+                              "fonte_populacao": ["estimativa_6579"]})
+    pib = pd.DataFrame({"cd_municipio_ibge": ["1200138"], "ano": [2014], "pib_mil_reais": [110000.0],
+                        "pib_per_capita": [11991.71], "ano_eleicao": [2014]})
+    monkeypatch.setattr(mod_limpeza, "_tabelas_ibge", lambda: (depara, populacao, pib))
+
+    bronze = pd.read_csv(FIXTURE_2014, sep=";", encoding="latin-1", dtype=str)
+    bronze["ano"] = 2014
+
+    # Nos anos anteriores a 2024, os códigos das 6 dimensões novas viram nulos após tratar_sentinelas.
+    parcial = tratar_sentinelas(padronizar_colunas(bronze), LogLimpeza())
+    for col in [c for c in COLUNAS_2024 if c.startswith("cd_")]:
+        assert parcial[col].isna().all()
+
+    r = limpar_particao(bronze, LogLimpeza())
+    assert len(r) > 0
+    assert r["tipo_eleicao"].unique().tolist() == ["geral"]
+    assert set(r["data_turno"].dt.strftime("%Y-%m-%d")) == {"2014-10-05", "2014-10-26"}
+    assert not (set(COLUNAS_2024) & set(r.columns))
+    assert (r["qt_aptos"] == r["qt_comparecimento"] + r["qt_abstencao"]).all()
+    assert not r["inconsistente"].any()
+
+    # Layout antigo sem as 12 colunas de 2024 e com colunas de anos novos nulas também passa sem erro.
+    bronze_antigo = bronze.drop(columns=[c.upper() for c in COLUNAS_2024]).copy()
+    bronze_antigo["QT_COMPARECIMENTO_TTE"] = None
+    bronze_antigo["QT_ABSTENCAO_TTE"] = None
+    r_antigo = limpar_particao(bronze_antigo, LogLimpeza())
+    assert len(r_antigo) == len(r)
+    assert r_antigo["qt_comparecimento_tte"].isna().all()
+    assert r_antigo["qt_abstencao_tte"].isna().all()
+    assert (r_antigo["qt_aptos"] == r_antigo["qt_comparecimento"] + r_antigo["qt_abstencao"]).all()

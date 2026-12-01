@@ -79,11 +79,23 @@ REGIAO_UF = {
 # Datas oficiais dos turnos (calendários eleitorais do TSE). Em 2020 a eleição foi adiada de outubro
 # para novembro pela Emenda Constitucional 107/2020, por causa da pandemia de covid-19.
 DATAS_TURNO: dict[int, dict[int, date]] = {
+    2012: {1: date(2012, 10, 7), 2: date(2012, 10, 28)},
+    2014: {1: date(2014, 10, 5), 2: date(2014, 10, 26)},
+    2016: {1: date(2016, 10, 2), 2: date(2016, 10, 30)},
     2018: {1: date(2018, 10, 7), 2: date(2018, 10, 28)},
     2020: {1: date(2020, 11, 15), 2: date(2020, 11, 29)},
     2022: {1: date(2022, 10, 2), 2: date(2022, 10, 30)},
     2024: {1: date(2024, 10, 6), 2: date(2024, 10, 27)},
 }
+
+
+def tipo_eleicao(ano: int) -> str:
+    """Classifica a eleição pelo ano: 'geral' (2014, 2018, 2022) ou 'municipal' (2012, 2016, 2020, 2024)."""
+    if ano % 4 == 2:
+        return "geral"
+    if ano % 4 == 0:
+        return "municipal"
+    raise ValueError(f"ano sem eleição ordinária: {ano}")
 FAIXAS_AGRUPADAS = ["16–17", "18–24", "25–34", "35–44", "45–59", "60–69", "70+"]
 GRUPOS_IDADE = ["16–17", "18–69", "70+"]
 
@@ -157,9 +169,9 @@ TEXTOS = {
           "Tipar também evita comparar '08' com '8'. A conversão não perdeu valor em nenhuma linha.",
           "linhas"),
     "9": ("#9 Falta o tipo de eleição; colunas redundantes",
-          "Derivar tipo_eleicao (geral em 2018 e 2022, municipal em 2020 e 2024). Descartar ano_eleicao depois de "
-          "conferir que é igual à partição e levar dt_geracao e hh_geracao para tse_metadados.json. Afetadas = 0: "
-          "a etapa acrescenta uma coluna e tira três, sem mudar linhas.",
+          "Derivar tipo_eleicao (geral em 2014, 2018 e 2022; municipal em 2012, 2016, 2020 e 2024). Descartar "
+          "ano_eleicao depois de conferir que é igual à partição e levar dt_geracao e hh_geracao para "
+          "tse_metadados.json. Afetadas = 0: a etapa acrescenta uma coluna e tira três, sem mudar linhas.",
           "As perguntas 1 e 4 comparam eleições gerais e municipais. ano_eleicao repete a partição em 100% das linhas "
           "e a data de geração tem um valor por ano.",
           "linhas"),
@@ -213,6 +225,14 @@ TEXTOS = {
                      "Afetadas = linhas marcadas.",
                      "Regra contábil do arquivo. A EDA não achou nenhuma violação, e a marca confirma isso na silver.",
                      "linhas"),
+    "layout_antigo": ("(extensão) Anos 2012–2016 e compatibilidade de leiaute",
+                      "Conferir o leiaute de 2012, 2014 e 2016 contra 2018–2024 e aceitar colunas novas ausentes ou "
+                      "nulas sem erro. Afetadas = linhas de 2012–2016 incorporadas à silver (nenhuma linha removida).",
+                      "O TSE republicou 2012, 2014 e 2016 em 30/04/2025 com as mesmas 43 colunas, codificação "
+                      "latin-1, separador ';' e sentinelas (0, -1 e -3) de 2018–2024. Em 2012 as colunas de TTE vêm "
+                      "zeradas e em 2014 DF e ZZ já vêm em CSVs próprios no ZIP. O pipeline também aceita leiautes "
+                      "antigos sem as colunas de 2024 ou com colunas qt_* nulas.",
+                      "linhas"),
 }
 
 
@@ -358,7 +378,8 @@ def tipar(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     for col in df.columns:
         if col.startswith("qt_"):
-            df[col] = _inteiro(df[col], "int32")
+            alvo = "Int32" if df[col].isna().any() else "int32"
+            df[col] = _inteiro(df[col], alvo)
         elif col in TIPOS_CODIGO or _e_codigo(col):
             df[col] = _inteiro(df[col], TIPOS_CODIGO.get(col, "Int32"))
         elif col in ("ano", "ano_eleicao"):
@@ -396,9 +417,9 @@ def _somar_por_chave(df: pd.DataFrame) -> pd.DataFrame:
     junto na chave: são função do código, então não criam grupos novos. Nulos formam grupo."""
     qt = [c for c in df.columns if c.startswith("qt_")]
     chave = [c for c in df.columns if c not in qt]
-    r = df.groupby(chave, dropna=False, observed=True, sort=False, as_index=False)[qt].sum()
+    r = df.groupby(chave, dropna=False, observed=True, sort=False, as_index=False)[qt].sum(min_count=1)
     for c in qt:
-        r[c] = r[c].astype("int32")
+        r[c] = r[c].astype(df[c].dtype)
     for c in chave:  # o groupby pode perder o dtype nullable/categórico
         if r[c].dtype != df[c].dtype:
             r[c] = r[c].astype(df[c].dtype)
@@ -439,8 +460,8 @@ def derivar(df: pd.DataFrame) -> pd.DataFrame:
     df["nm_regiao"] = pd.Categorical(uf.map(REGIAO_UF), categories=sorted(set(REGIAO_UF.values())))
     df["exterior"] = uf.eq("ZZ").to_numpy()
     ano = pd.to_numeric(df["ano"])
-    df["tipo_eleicao"] = pd.Categorical(np.where(ano.isin([2018, 2022]), "geral", "municipal"),
-                                        categories=["geral", "municipal"])
+    mapa_tipo = {a: tipo_eleicao(int(a)) for a in ano.unique()}
+    df["tipo_eleicao"] = pd.Categorical(ano.map(mapa_tipo), categories=["geral", "municipal"])
     df["faixa_etaria_agrupada"] = pd.cut(idade.astype("float"), [15, 17, 24, 34, 44, 59, 69, 200],
                                          labels=FAIXAS_AGRUPADAS)
     df["grupo_idade"] = pd.cut(idade.astype("float"), [15, 17, 69, 200], labels=GRUPOS_IDADE)
@@ -603,6 +624,7 @@ def limpar_particao(bronze: pd.DataFrame, log: LogLimpeza) -> pd.DataFrame:
     log._texto("facultativo", n, n, int(df["voto_facultativo"].isna().sum()))
     log._texto("11", n, n, 0)
     log._texto("taxa_100k", n, n, 0)
+    log._texto("layout_antigo", n, n, int((pd.to_numeric(df["ano"]) < 2018).sum()))
     df = marcar_inconsistentes(df, log)
     return integrar_ibge(df, log)
 
