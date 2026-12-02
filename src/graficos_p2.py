@@ -29,14 +29,15 @@ import pandas as pd  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 from matplotlib.cm import ScalarMappable  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
-from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 from matplotlib.ticker import FuncFormatter, MultipleLocator  # noqa: E402
 
 from src.config import FIGURAS, GOLD, RAIZ, REPORTS  # noqa: E402
+from app.graficos_painel import ESCALA_AZUL  # noqa: E402
 from src.graficos import (AZUL, BASE, CMAP_SEQ, DPI, GRADE, LARANJA, ORDEM_ESCOLARIDADE, ORDEM_FAIXA,  # noqa: E402
                           SUPERFICIE, TINTA, TINTA_2, TINTA_3, VERMELHO, _eixos_limpos, _fmt_pct, _inteiro,
-                          _moldura, _num, _pct, _pp, _rodape)
+                          _moldura, _num, _pct, _rodape, correlacao_spearman, rotulo_eleicao, taxa_agregada,
+                          tipo_eleicao)
 
 CONSULTAS = REPORTS / "consultas_gold"
 SERVICO = GOLD / "servico"
@@ -57,12 +58,6 @@ TITULOS: dict[str, str] = {}  # nome do arquivo (sem .png) -> título da figura,
 # ---------------------------------------------------------------------------------------------
 # Funções puras (testadas)
 # ---------------------------------------------------------------------------------------------
-
-def taxa_pooled(df: pd.DataFrame) -> float:
-    """Taxa de um conjunto de linhas: soma as contagens e só então divide (a média das taxas pesaria errado)."""
-    aptos = df["qt_aptos"].sum()
-    return float(df["qt_abstencao"].sum() / aptos) if aptos else float("nan")
-
 
 def taxa_movel_uf(uf: pd.DataFrame, janela: int = 3) -> pd.DataFrame:
     """Taxa móvel por UF: Σ abstenção ÷ Σ aptos das últimas `janela` eleições (1º turno). Sem a janela completa
@@ -120,14 +115,6 @@ def _agg_uf() -> pd.DataFrame:
 
 def _agg_municipio() -> pd.DataFrame:
     return pd.read_parquet(SERVICO / "agg_municipio_eleicao_turno.parquet")
-
-
-def _tipo(ano: int) -> str:
-    return "municipal" if int(ano) % 4 == 0 else "geral"
-
-
-def _rotulo_ano(ano: int) -> str:
-    return f"{int(ano)}\n{_tipo(ano)}"
 
 
 def _fig(largura: float, altura: float) -> Figure:
@@ -208,7 +195,7 @@ def fig_p2_01_serie_geral_municipal(c01: pd.DataFrame | None = None, pasta: Path
             ax.annotate(_pct(y), (x, y), textcoords="offset points", xytext=(0, 11), ha="center", fontsize=9.5,
                         color=TINTA)
     ax.set_xticks(list(t1["ano"]))
-    ax.set_xticklabels([_rotulo_ano(a) for a in t1["ano"]])
+    ax.set_xticklabels([rotulo_eleicao(a) for a in t1["ano"]])
     ax.set_xlim(t1["ano"].min() - 1, t1["ano"].max() + 1)
     ax.yaxis.set_major_locator(MultipleLocator(0.02))
     ax.yaxis.set_major_formatter(_fmt_pct(0))
@@ -249,32 +236,31 @@ def figura_mapa_interativo(uf: pd.DataFrame, geojson: Path | str = GEOJSON_UFS) 
     gj = json.loads(Path(geojson).read_text(encoding="utf-8"))
     uf1 = _uf_t1(uf)
     zmin, zmax = float(uf1["taxa_abstencao"].min()), float(uf1["taxa_abstencao"].max())
-    escala = [[0.0, "#cde2fb"], [0.25, "#9ec5f4"], [0.5, "#5598e7"], [0.75, "#256abf"], [1.0, "#0d366b"]]
     anos = sorted(uf1["ano"].unique())
 
-    def traco(ano: int, colorbar: bool) -> go.Choropleth:
+    def traco(ano: int) -> go.Choropleth:
         d = uf1[uf1["ano"] == ano]
         custom = np.column_stack([d["nm_regiao"], d["qt_aptos"].map(_inteiro), d["qt_abstencao"].map(_inteiro)])
         return go.Choropleth(
             geojson=gj, featureidkey="properties.sg_uf", locations=d["sg_uf"], z=d["taxa_abstencao"] * 100,
-            zmin=zmin * 100, zmax=zmax * 100, colorscale=escala, marker_line_color=SUPERFICIE, marker_line_width=0.6,
-            customdata=custom, showscale=colorbar,
+            zmin=zmin * 100, zmax=zmax * 100, colorscale=ESCALA_AZUL, marker_line_color=SUPERFICIE, marker_line_width=0.6,
+            customdata=custom, showscale=True,
             colorbar={"title": {"text": "Abstenção (%)", "side": "top"}, "ticksuffix": "%", "thickness": 14, "len": 0.6},
             hovertemplate=("<b>%{location}</b> (%{customdata[0]})<br>Abstenção: %{z:.1f}%<br>"
                            "Aptos: %{customdata[1]}<br>Abstenções: %{customdata[2]}<extra>" + str(ano) + "</extra>"))
 
-    fig = go.Figure(data=[traco(anos[-1], True)],
-                    frames=[go.Frame(data=[traco(a, False)], name=str(a)) for a in anos])
-    passos = [{"label": f"{a} · {_tipo(a)}", "method": "animate",
+    fig = go.Figure(data=[traco(anos[-1])],
+                    frames=[go.Frame(data=[traco(a)], name=str(a)) for a in anos])  # a barra de cores fica em todos os quadros
+    passos = [{"label": f"{a} · {tipo_eleicao(int(a))}", "method": "animate",
                "args": [[str(a)], {"mode": "immediate", "frame": {"duration": 0, "redraw": True},
                                    "transition": {"duration": 0}}]} for a in anos]
     fig.update_layout(
         sliders=[{"active": len(anos) - 1, "steps": passos, "currentvalue": {"prefix": "Eleição: "},
                   "pad": {"t": 20}}],
-        title={"text": ("Abstenção por UF no 1º turno, de 2012 a 2024<br><sup>Taxa = abstenções ÷ aptos, sem o exterior. "
+        title={"text": (titulo_mapa(uf1) + "<br><sup>Taxa de abstenção do 1º turno por UF (abstenções ÷ aptos), sem o exterior. "
                         "O DF não vota nas eleições municipais. Fonte: TSE e IBGE; Gold da Parte 2</sup>"),
-               "x": 0.02, "font": {"size": 17, "color": TINTA}},
-        paper_bgcolor=SUPERFICIE, font={"color": TINTA_2}, margin={"l": 10, "r": 10, "t": 90, "b": 10}, height=640)
+               "x": 0.02, "font": {"size": 15, "color": TINTA}},
+        paper_bgcolor=SUPERFICIE, font={"color": TINTA_2}, margin={"l": 10, "r": 10, "t": 110, "b": 10}, height=660)
     fig.update_geos(fitbounds="locations", visible=False, bgcolor=SUPERFICIE)
     return fig
 
@@ -309,8 +295,8 @@ def fig_p2_02_mapa_uf_por_eleicao(uf: pd.DataFrame | None = None, geojson: Path 
         j.plot(column="taxa_abstencao", cmap=CMAP_SEQ, norm=norm, ax=ax, linewidth=0.3, edgecolor=SUPERFICIE,
                missing_kwds={"color": GRADE, "edgecolor": SUPERFICIE})
         ax.set_axis_off()
-        ax.set_title(f"{ano} · {_tipo(ano)}", fontsize=10.5, color=TINTA, loc="left", pad=2)
-        nac = taxa_pooled(uf1[uf1["ano"] == ano])
+        ax.set_title(f"{ano} · {tipo_eleicao(int(ano))}", fontsize=10.5, color=TINTA, loc="left", pad=2)
+        nac = taxa_agregada(uf1[uf1["ano"] == ano])
         ax.text(0.02, 0.02, f"Brasil: {_pct(nac)}", transform=ax.transAxes, fontsize=8.5, color=TINTA_2)
     r, c = divmod(len(anos), colunas)
     cax = fig.add_axes([0.03 + c * area_w + 0.02, topo - (r + 1) * area_h + area_h * 0.45, area_w * 0.8, 0.022])
@@ -358,7 +344,7 @@ def fig_p2_03_calor_faixa_eleicao(c03: pd.DataFrame | None = None, pasta: Path |
             ax.text(j, i, _pct(v), ha="center", va="center", fontsize=9.5,
                     color="#ffffff" if norm(v) > 0.55 else TINTA)
     ax.set_xticks(range(m.shape[1]))
-    ax.set_xticklabels([_rotulo_ano(a) for a in m.columns])
+    ax.set_xticklabels([rotulo_eleicao(a) for a in m.columns])
     ax.set_yticks(range(m.shape[0]))
     ax.set_yticklabels([f"{f} anos" for f in m.index])
     ax.tick_params(length=0, labelsize=9.5, colors=TINTA_2)
@@ -409,7 +395,7 @@ def fig_p2_04_escolaridade_eleicao(c04: pd.DataFrame | None = None, pasta: Path 
     nomes = {g: g.capitalize().replace("Lê e escreve", "Lê e escreve") for g in m.index}
     _rotulo_fim(ax, anos[-1] + 0.1, {nomes[g]: float(m.loc[g].iloc[-1]) for g in m.index}, 0.026)
     ax.set_xticks(anos)
-    ax.set_xticklabels([_rotulo_ano(a) for a in anos])
+    ax.set_xticklabels([rotulo_eleicao(a) for a in anos])
     ax.set_xlim(anos[0] - 1, anos[-1] + 0.5)  # os rótulos ficam à direita, fora da área dos dados
     ax.yaxis.set_major_locator(MultipleLocator(0.1))
     ax.yaxis.set_major_formatter(_fmt_pct(0))
@@ -422,10 +408,6 @@ def fig_p2_04_escolaridade_eleicao(c04: pd.DataFrame | None = None, pasta: Path 
 # ---------------------------------------------------------------------------------------------
 # Análise 5: dispersão da taxa × PIB per capita e população, 2012 × 2024
 # ---------------------------------------------------------------------------------------------
-
-def _spearman(df: pd.DataFrame, x: str, y: str = "taxa_abstencao") -> float:
-    return float(df[[x, y]].dropna().corr(method="spearman").iloc[0, 1])
-
 
 def _taxa_por_decil(df: pd.DataFrame, x: str, n: int = 10) -> pd.DataFrame:
     """Taxa de cada decil de `x` (municípios agrupados): Σ abstenção ÷ Σ aptos do decil, nunca a média das taxas."""
@@ -443,8 +425,8 @@ def _forca(r: float) -> str:
 
 def titulo_dispersao(mun: pd.DataFrame, ano_ini: int, ano_fim: int) -> str:
     """Título da dispersão: Spearman da taxa com a população e com o PIB per capita nos dois anos."""
-    p = {a: _spearman(mun[mun["ano"] == a], "populacao") for a in (ano_ini, ano_fim)}
-    r = {a: _spearman(mun[mun["ano"] == a], "pib_per_capita") for a in (ano_ini, ano_fim)}
+    p = {a: correlacao_spearman(mun[mun["ano"] == a], "populacao", "taxa_abstencao") for a in (ano_ini, ano_fim)}
+    r = {a: correlacao_spearman(mun[mun["ano"] == a], "pib_per_capita", "taxa_abstencao") for a in (ano_ini, ano_fim)}
     mp = np.mean(list(p.values()))
     mr = np.mean(list(r.values()))
     sinal_muda = (r[ano_ini] < 0) != (r[ano_fim] < 0)
@@ -482,7 +464,7 @@ def fig_p2_05_dispersao_pib_populacao(mun: pd.DataFrame | None = None, pasta: Pa
             ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: _inteiro(v)))
             ax.yaxis.set_major_formatter(_fmt_pct(0))
             ax.set_ylim(0, 0.5)
-            ax.set_title(f"{ano} · ρ = {_num(_spearman(dd, col), 2)} · {len(dd):_}".replace("_", ".") + " municípios",
+            ax.set_title(f"{ano} · ρ = {_num(correlacao_spearman(dd, col, 'taxa_abstencao'), 2)} · {len(dd):_}".replace("_", ".") + " municípios",
                          fontsize=10, color=TINTA, loc="left")
             if k == 0:
                 ax.set_ylabel("Taxa de abstenção, 1º turno (% dos aptos)", fontsize=8.5, color=TINTA_2)
@@ -597,8 +579,9 @@ def _aviso_pandas(e1: pd.DataFrame) -> str:
 def titulo_e1(m: pd.DataFrame, onde_falhou: str) -> str:
     """Título do E1: tempos com 100% dos dados e quem não terminou."""
     t = m[m["fracao"] == 1.0].set_index("tecnologia")
-    return (f"Com 100% dos dados o DuckDB levou {_num(t.loc['duckdb', 'mediana'], 0)} s e o Spark {_num(t.loc['spark_local', 'mediana'], 0)}"
-            f" a {_num(t.loc['spark_cluster', 'mediana'], 0)} s; o pandas ficou sem memória {onde_falhou}")
+    spark = sorted([t.loc["spark_local", "mediana"], t.loc["spark_cluster", "mediana"]])
+    return (f"Com 100% dos dados o DuckDB levou {_num(t.loc['duckdb', 'mediana'], 0)} s e o Spark {_num(spark[0], 0)}"
+            f" a {_num(spark[1], 0)} s; o pandas ficou sem memória {onde_falhou}")
 
 
 def fig_p2_perf_01_tempo_por_fracao(res: pd.DataFrame | None = None, pasta: Path | None = None) -> Path:
@@ -610,8 +593,8 @@ def fig_p2_perf_01_tempo_por_fracao(res: pd.DataFrame | None = None, pasta: Path
            "Parquet. O DuckDB usa todos os núcleos do host; o Spark usa 4 núcleos; o pandas, um.")
     fig = _fig(10.8, 7.1)
     topo = _moldura(fig, titulo, sub)
-    base = _rodape_p2(fig, "Fonte: benchmarks/resultados.csv, E1. " + NOTA_QUENTE + "A falha do pandas vale só para este host "
-                           f"({_aviso_pandas(e1)}) e não é um limite do pandas em máquinas maiores. Host: Ryzen 5 5600H, "
+    base = _rodape_p2(fig, "Fonte: benchmarks/resultados.csv, E1. " + NOTA_QUENTE + "A falta de memória do pandas vale só "
+                           f"{_aviso_pandas(e1)}; não é um limite do pandas em máquinas maiores. Host: Ryzen 5 5600H, "
                            "15 GB (pandas e DuckDB); Spark em contêiner Docker (6 vCPU, 10 GB). Os tempos de tecnologias "
                            "diferentes rodaram em ambientes diferentes.")
     fundo = _fundo(fig, base, 0.8)
@@ -815,12 +798,13 @@ def decompor_e10(e10: pd.DataFrame) -> pd.DataFrame:
 
 def titulo_nuvem(tot: pd.DataFrame, partes: pd.DataFrame) -> str:
     """Título do E9/E10: faixa do tempo de cada serviço e o peso do servidor e da rede."""
-    p = partes.assign(f_srv=partes["servidor"] / partes["total"], f_rede=partes["rede"] / partes["total"])
+    p = partes.assign(f_srv=partes["servidor"] / partes["total"])
     faixa = lambda t: f"{_num(tot[t].min(), 1)} a {_num(tot[t].max(), 1)} s"  # noqa: E731
-    por = p.groupby("tecnologia")[["f_srv", "f_rede"]].median()
+    ext = p.groupby("tecnologia")["f_srv"].agg(["min", "max"])
+    de_a = lambda t: f"de {_pct(ext.loc[t, 'min'], 1)} a {_pct(ext.loc[t, 'max'], 1)}"  # noqa: E731
     return (f"Supabase: {faixa('supabase')}; MongoDB: {faixa('mongodb_atlas')}; Spark SQL: {faixa('spark_sql')}. A rede custa "
-            f"cerca de {_num(partes['rede'].median() * 1000, 0)} ms e o servidor ocupa o resto: no máximo "
-            f"{_pct(por.loc['supabase', 'f_srv'], 0)} do tempo no Supabase e {_pct(por.loc['mongodb_atlas', 'f_srv'], 0)} no MongoDB")
+            f"cerca de {_num(partes['rede'].median() * 1000, 0)} ms e o servidor ocupa o resto: {de_a('supabase')} do tempo no "
+            f"Supabase (um teto, pelo EXPLAIN) e {de_a('mongodb_atlas')} no MongoDB")
 
 
 def fig_p2_perf_05_consultas_nuvem(res: pd.DataFrame | None = None, pasta: Path | None = None) -> Path:
@@ -837,7 +821,7 @@ def fig_p2_perf_05_consultas_nuvem(res: pd.DataFrame | None = None, pasta: Path 
     base = _rodape_p2(fig, "Fonte: benchmarks/resultados.csv, E9 e E10. " + NOTA_QUENTE + "Spark SQL roda no YARN, sem rede externa. "
                            "Supabase e Atlas: região sa-east-1, acessados pela internet. No E10 o tempo do cliente é o do comando de "
                            "explicação, e o do servidor no Supabase inclui a medição por nó do EXPLAIN ANALYZE, então a parte do "
-                           "servidor é um teto. As consultas seletivas S1–S4 do E11 foram ajustadas ao planejador antes de medir.")
+                           "servidor é um teto.")
     fundo = _fundo(fig, base, 1.3)  # a legenda do painel de baixo fica entre o eixo e o rodapé
     altura = (topo - fundo - 0.09) / 2
     ax1 = fig.add_axes([0.07, fundo + altura + 0.06, 0.90, altura])
@@ -882,10 +866,18 @@ def fig_p2_perf_05_consultas_nuvem(res: pd.DataFrame | None = None, pasta: Path 
     ax2.set_ylabel("Parte do tempo no cliente (%)", fontsize=9, color=TINTA_2)
     ax2.set_title("Para onde vai o tempo: Supabase (esquerda de cada par) e MongoDB (direita), E10", fontsize=10,
                   color=TINTA, loc="left")
-    leg = [Patch(facecolor=TINTA_2, label="Servidor"), Patch(facecolor="#ffffff", edgecolor=TINTA_2, hatch="////", label="Rede (uma ida e volta)"),
-           Patch(facecolor=TINTA_2, alpha=0.28, label="Resto (serialização e transferência)")]
-    ax2.legend(handles=leg + [Line2D([], [], color=AZUL, lw=6, label="Supabase"), Line2D([], [], color=LARANJA, lw=6, label="MongoDB Atlas")],
-               loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=5, frameon=False, fontsize=9, labelcolor=TINTA_2)
+    # Legenda com as mesmas cores e texturas das barras: uma linha por serviço, uma coluna por parte do tempo.
+    def amostra(tec: str, parte: str) -> Patch:
+        nome = {"supabase": "Supabase", "mongodb_atlas": "MongoDB"}[tec]
+        if parte == "servidor":
+            return Patch(facecolor=COR_TEC[tec], label=f"{nome}: servidor")
+        if parte == "rede":
+            return Patch(facecolor=COR_TEC[tec], edgecolor=SUPERFICIE, hatch="////", linewidth=0, label=f"{nome}: rede (uma ida e volta)")
+        return Patch(facecolor=COR_TEC[tec], alpha=0.28, label=f"{nome}: resto (serialização e transferência)")
+
+    leg = [amostra(t, k) for k in ("servidor", "rede", "resto") for t in ("supabase", "mongodb_atlas")]
+    ax2.legend(handles=leg, loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=3, frameon=False, fontsize=9,
+               labelcolor=TINTA_2)
     return _salvar(fig, "p2_perf_05_consultas_nuvem", titulo, pasta)
 
 

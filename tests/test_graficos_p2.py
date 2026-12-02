@@ -127,11 +127,6 @@ def res() -> pd.DataFrame:
 # Funções puras
 # --------------------------------------------------------------------------------------------
 
-def test_taxa_do_grupo_soma_antes_de_dividir():
-    df = pd.DataFrame({"qt_aptos": [100, 900], "qt_abstencao": [10, 300]})
-    assert g2.taxa_pooled(df) == pytest.approx(0.31)  # a média das taxas daria 0,2167
-
-
 def test_mediana_quente_ignora_a_fria_e_separa_as_falhas(res):
     dados = g2.carregar_resultados(res)
     e1 = dados[dados["experimento"] == "E1"]
@@ -194,3 +189,51 @@ def test_mapa_interativo_html_autocontido_e_leve(tmp_path, uf, geojson):
     assert set(fig.data[0].locations) == set(UFS)  # o exterior (ZZ) não é UF do mapa
     assert len(fig.frames) == len(ANOS)  # uma moldura por eleição, para o seletor
 
+
+
+def test_mapa_interativo_nao_perde_a_barra_de_cores_ao_mover_o_seletor(uf, geojson):
+    fig = g2.figura_mapa_interativo(uf, geojson)
+    assert fig.data[0].showscale is True
+    for quadro in fig.frames:  # um quadro com showscale=False esconderia a barra no primeiro movimento do seletor
+        assert all(t.showscale is not False for t in quadro.data), quadro.name
+
+
+def test_mapa_interativo_tem_titulo_que_afirma_a_conclusao(uf, geojson):
+    fig = g2.figura_mapa_interativo(uf, geojson)
+    assert g2.titulo_mapa(g2._uf_t1(uf)) in fig.layout.title.text
+
+
+# --------------------------------------------------------------------------------------------
+# Títulos: o texto afirma exatamente o que os números mostram
+# --------------------------------------------------------------------------------------------
+
+def test_titulo_serie_cita_inicio_fim_e_pico():
+    c01 = pd.DataFrame({"ano": [2012, 2014, 2020, 2024], "nr_turno": 1, "tipo_eleicao": ["municipal", "geral", "municipal", "municipal"],
+                        "qt_aptos": 1000, "qt_abstencao": [164, 193, 231, 217], "taxa_abstencao": [0.164, 0.193, 0.231, 0.217]})
+    assert g2.titulo_serie(c01) == ("A abstenção no 1º turno passou de 16,4% em 2012 para 21,7% em 2024, "
+                                    "com pico de 23,1% em 2020")
+
+
+def test_titulo_calor_faixa_usa_maior_e_menor_da_ultima_eleicao():
+    m = pd.DataFrame({2022: [0.20, 0.15, 0.60], 2024: [0.10, 0.15, 0.50]}, index=["16–17", "18–24", "70+"])
+    assert g2.titulo_calor_faixa(m) == ("A faixa de 70+ anos tem a maior abstenção em todas as eleições: 50,0% em 2024, "
+                                        "5,0 vezes a de 16–17 anos (10,0%)")
+
+
+def test_titulo_e1_ordena_os_dois_spark_do_menor_para_o_maior():
+    m = pd.DataFrame({"tecnologia": ["duckdb", "spark_local", "spark_cluster"], "fracao": 1.0, "mediana": [21.4, 54.2, 50.6]})
+    t = g2.titulo_e1(m, "neste host")
+    assert "o Spark 51 a 54 s" in t and "DuckDB levou 21 s" in t  # com o cluster mais rápido, "54 a 51" estaria invertido
+
+
+def test_titulo_nuvem_usa_os_extremos_e_nao_a_mediana():
+    consultas = ["C1", "C2", "C3"]
+    linhas = []
+    for tec, fracoes in [("supabase", [0.80, 0.85, 0.894]), ("mongodb_atlas", [0.95, 0.97, 0.996])]:
+        for q, f in zip(consultas, fracoes):
+            linhas.append(dict(tecnologia=tec, consulta=q, total=1.0, servidor=f, rede=0.02, resto=0.0))
+    partes = pd.DataFrame(linhas)
+    tot = pd.DataFrame({"supabase": [0.1, 0.2, 0.4], "mongodb_atlas": [0.6, 0.7, 11.1], "spark_sql": [0.9, 1.0, 1.9]}, index=consultas)
+    t = g2.titulo_nuvem(tot, partes)
+    assert "de 80,0% a 89,4%" in t and "de 95,0% a 99,6%" in t  # a mediana (85% e 97%) não pode virar "no máximo"
+    assert "no máximo" not in t
