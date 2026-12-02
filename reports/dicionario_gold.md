@@ -23,7 +23,7 @@ A zona eleitoral é uma dimensão degenerada: `nr_zona` fica na própria fato, p
 |---|---|---|
 | Aditiva | Soma em qualquer dimensão (dentro de um turno) | `qt_aptos`, `qt_comparecimento`, `qt_abstencao`, `qt_comparec_facultativo`, `qt_abst_facultativo` |
 | Não aditiva | Nunca soma nem tira média; recalcula-se da razão das somas ou do atributo | `taxa_abstencao`, `pib_per_capita`, `abstencoes_por_100k_hab` |
-| Semiaditiva | Soma entre municípios, mas não entre anos | `populacao` |
+| Semiaditiva | Soma entre municípios, mas não entre anos | `populacao`, `pib_mil_reais` |
 
 `qt_aptos` merece uma ressalva: é aditiva entre municípios, zonas e perfis, mas não entre turnos, porque o mesmo eleitorado conta nos dois turnos.
 
@@ -102,7 +102,7 @@ Grão: um município com código IBGE num ano de eleição (sem o exterior). Cha
 | `ano` | smallint | chave | Ano da eleição, que casa com `dim_tempo.ano`. |
 | `populacao` | int | semiaditiva | População do município no ano. Soma entre municípios, não entre anos. Nula quando o IBGE não publica o ano. |
 | `fonte_populacao` | string | descritiva | Origem do número (censo ou estimativa). |
-| `pib_mil_reais` | bigint | aditiva entre municípios | PIB em mil reais, do ano de referência do PIB. |
+| `pib_mil_reais` | bigint | semiaditiva | PIB em mil reais, do ano de referência do PIB. Soma entre municípios, não entre anos. |
 | `ano_pib` | smallint | descritiva | Ano a que o PIB se refere (o último publicado até a eleição). |
 | `pib_per_capita` | double | não aditiva | PIB per capita em reais. Nunca se soma nem se tira média sem ponderar pela população. |
 
@@ -125,7 +125,7 @@ Grão: célula de perfil (eleição/turno × município × zona × perfil). Part
 | `qt_abstencao` | int | aditiva | Eleitores que se abstiveram. |
 | `qt_comparec_facultativo` | int | aditiva | Comparecimento de eleitores com voto facultativo. |
 | `qt_abst_facultativo` | int | aditiva | Abstenção de eleitores com voto facultativo. |
-| `voto_facultativo` | boolean | atributo | Verdadeiro para quem tem voto facultativo: 16 e 17 anos, 70 anos ou mais e analfabetos. Nulo quando a faixa etária ou a escolaridade é desconhecida. |
+| `voto_facultativo` | boolean | atributo | Vale `idade facultativa OU analfabeto` (idade de 16 e 17 anos ou de 70 anos ou mais; escolaridade analfabeto), com lógica de três valores. É verdadeiro quando um dos lados conhecidos é verdadeiro, mesmo que o outro seja desconhecido. É falso quando os dois lados são conhecidos e falsos. É nulo quando nenhum lado é verdadeiro e ao menos um é desconhecido (faixa etária ou escolaridade nula). |
 | `tem_2o_turno` | boolean | atributo | O município teve 2º turno naquele ano. |
 | `inconsistente` | boolean | atributo | Verdadeiro quando `qt_aptos` difere de `qt_comparecimento + qt_abstencao`. |
 | `perfil_implausivel` | boolean | atributo | Verdadeiro para eleitor de 16 ou 17 anos com ensino superior completo. |

@@ -6,9 +6,9 @@ erDiagram
     fato_comparecimento }o--|| dim_escolaridade : sk_escolaridade
     fato_comparecimento }o--|| dim_perfil_demografico : sk_perfil
     ibge_municipio_ano }o--|| dim_local : sk_local
-    fato_comparecimento ||..o{ agg_uf_eleicao_turno : "deriva"
-    fato_comparecimento ||..o{ agg_municipio_eleicao_turno : "deriva"
-    fato_comparecimento ||..o{ agg_perfil_eleicao : "deriva"
+    agg_uf_eleicao_turno }o..|| fato_comparecimento : "deriva"
+    agg_municipio_eleicao_turno }o..|| fato_comparecimento : "deriva"
+    agg_perfil_eleicao }o..|| fato_comparecimento : "deriva"
 
     fato_comparecimento {
         int sk_tempo FK
@@ -65,7 +65,7 @@ erDiagram
         string ds_estado_civil
     }
     ibge_municipio_ano {
-        int sk_local PK
+        int sk_local PK, FK
         smallint ano PK
         int populacao
         string fonte_populacao
@@ -76,17 +76,30 @@ erDiagram
     agg_uf_eleicao_turno {
         smallint ano
         tinyint nr_turno
+        string tipo_eleicao
         string sg_uf
+        string nm_regiao
+        boolean exterior
         bigint qt_aptos
+        bigint qt_comparecimento
         bigint qt_abstencao
         double taxa_abstencao
     }
     agg_municipio_eleicao_turno {
         smallint ano
         tinyint nr_turno
+        string tipo_eleicao
+        string sg_uf
         string cd_municipio_tse
+        string cd_municipio_ibge
+        string nm_municipio
+        string nm_regiao
+        boolean exterior
         int populacao
+        string fonte_populacao
+        double pib_per_capita
         bigint qt_aptos
+        bigint qt_comparecimento
         bigint qt_abstencao
         double taxa_abstencao
         double abstencoes_por_100k_hab
@@ -95,10 +108,14 @@ erDiagram
     agg_perfil_eleicao {
         smallint ano
         tinyint nr_turno
+        string tipo_eleicao
         string faixa_etaria_agrupada
+        string grupo_idade
         string ds_grau_escolaridade
         string ds_genero
+        boolean exterior
         bigint qt_aptos
+        bigint qt_comparecimento
         bigint qt_abstencao
         double taxa_abstencao
     }

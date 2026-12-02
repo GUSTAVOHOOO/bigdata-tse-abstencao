@@ -244,6 +244,14 @@ def test_consultas_carregar_dez_blocos():
     for cid, sql in consultas.items():
         assert "dw.fato_comparecimento" in sql, f"{cid} não cita a fato literalmente"
         assert "nr_turno" in sql, f"{cid} não filtra nem agrupa por nr_turno"
+    # Regra de local única: exterior e sk_local = 0 fora de toda consulta que junta dim_local
+    for cid, sql in consultas.items():
+        if cid == "C7":  # só enxerga dw.ibge_municipio_ano (sem exterior e sem sk_local = 0)
+            assert "dim_local" not in sql
+            continue
+        assert "l.exterior = FALSE" in sql, f"{cid} sem o filtro do exterior"
+        assert "l.sk_local <> 0" in sql, f"{cid} sem o filtro de sk_local = 0"
+        assert sql.count("JOIN dw.dim_local l") == sql.count("l.sk_local <> 0"), cid
     assert "RANK()" in consultas["C5"].upper()
     assert "NTILE(5)" in consultas["C7"].upper()
     assert "ibge_municipio_ano" in consultas["C7"]
@@ -315,3 +323,12 @@ def test_100k_e_nulos_da_municipal(spark, gold):
     bu = mun[(mun["cd_municipio_tse"] == "01007") & (mun["ano"] == 2024) & (mun["nr_turno"] == 1)].iloc[0]
     assert bu["populacao"] == 12917
     assert bu["abstencoes_por_100k_hab"] == pytest.approx(bu["qt_abstencao"] / 12917 * 100_000)
+
+
+def test_csv_nao_transforma_inteiro_em_decimal(tmp_path):
+    from warehouse.consultas import gravar_csv
+
+    df = pd.DataFrame({"ano": [2018, 2022], "ano_anterior": [None, 2018.0], "taxa": [0.25, 0.5]})
+    caminho = tmp_path / "x.csv"
+    gravar_csv(df, caminho)
+    assert caminho.read_text(encoding="utf-8").splitlines() == ["ano,ano_anterior,taxa", "2018,,0.25", "2022,2018,0.5"]

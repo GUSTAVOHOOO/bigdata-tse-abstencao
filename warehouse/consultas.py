@@ -37,6 +37,15 @@ def carregar(caminho: str = CAMINHO_PADRAO) -> dict[str, str]:
     return consultas
 
 
+def gravar_csv(df: pd.DataFrame, caminho: Path) -> None:
+    """Grava `df` em CSV (UTF-8, ponto decimal) sem transformar inteiros com nulos em decimais.
+
+    O `toPandas()` devolve `float64` para uma coluna inteira que tem NULL (2014 vira `2014.0`).
+    `convert_dtypes()` volta essas colunas para `Int64`, e o nulo sai como campo vazio.
+    """
+    df.convert_dtypes().to_csv(caminho, index=False, encoding="utf-8")
+
+
 def executar(
     spark,
     fato: str = FATO_LITERAL,
@@ -56,7 +65,7 @@ def executar(
         pasta = Path(saida)
         pasta.mkdir(parents=True, exist_ok=True)
         for cid, df in resultados.items():
-            df.to_csv(pasta / f"C{int(cid[1:]):02d}.csv", index=False, encoding="utf-8")
+            gravar_csv(df, pasta / f"C{int(cid[1:]):02d}.csv")
     return resultados
 
 

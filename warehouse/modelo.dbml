@@ -52,14 +52,18 @@ Table dim_perfil_demografico {
 }
 
 Table ibge_municipio_ano {
-  sk_local int [pk]
-  ano smallint [pk]
+  sk_local int [not null]
+  ano smallint [not null]
   populacao int [null]
   fonte_populacao string [null]
   pib_mil_reais bigint [null]
   ano_pib smallint [null]
   pib_per_capita double [null]
-  Note: 'População e PIB por município e ano de eleição (sem o exterior). Semiaditiva: soma entre municípios, não entre anos.'
+  Note: 'População e PIB por município e ano de eleição (sem o exterior). População e PIB são semiaditivos: somam entre municípios, não entre anos.'
+
+  indexes {
+    (sk_local, ano) [pk]
+  }
 }
 
 Table fato_comparecimento {

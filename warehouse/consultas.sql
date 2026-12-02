@@ -1,4 +1,10 @@
--- C1 Taxa de abstenção por eleição e turno, 2012–2024 (sem o exterior)
+-- Regra de local, a mesma nas dez consultas: o eleitorado do exterior (l.exterior = FALSE) e o membro
+-- "não informado" de dim_local (l.sk_local <> 0) ficam de fora de toda taxa. A C7 não junta dim_local:
+-- ela só enxerga os municípios de dw.ibge_municipio_ano, que não tem exterior nem sk_local = 0.
+-- As consultas citam a fato como dw.fato_comparecimento; executar(spark, fato=...) troca esse nome
+-- (por exemplo, por dw.fato_recorte) e as dimensões continuam as de dw.
+
+-- C1 Taxa de abstenção por eleição e turno, 2012–2024
 -- Regra comum às dez consultas: a taxa é Σ qt_abstencao / Σ qt_aptos dentro de um turno. Os aptos se
 -- repetem entre o 1º e o 2º turno, então nenhuma consulta soma turnos nem tira média de taxas.
 SELECT t.ano,
@@ -11,6 +17,7 @@ FROM dw.fato_comparecimento f
 JOIN dw.dim_tempo t ON f.sk_tempo = t.sk_tempo
 JOIN dw.dim_local l ON f.sk_local = l.sk_local
 WHERE l.exterior = FALSE
+  AND l.sk_local <> 0
 GROUP BY t.ano, t.nr_turno, t.tipo_eleicao
 ORDER BY t.ano, t.nr_turno;
 
@@ -27,6 +34,7 @@ WITH por_tipo AS (
     JOIN dw.dim_local l ON f.sk_local = l.sk_local
     WHERE t.nr_turno = 1
       AND l.exterior = FALSE
+      AND l.sk_local <> 0
     GROUP BY t.tipo_eleicao, t.ano, t.nr_turno
 )
 SELECT tipo_eleicao,
@@ -40,7 +48,7 @@ SELECT tipo_eleicao,
 FROM por_tipo
 ORDER BY tipo_eleicao, ano;
 
--- C3 Faixa etária e peso do voto facultativo (1º turno, sem o exterior)
+-- C3 Faixa etária e peso do voto facultativo (1º turno)
 -- peso_facultativo_aptos: parcela dos aptos da faixa com voto facultativo (16–17, 70+ e analfabetos).
 -- peso_facultativo_abstencoes: parcela das abstenções da faixa que vem de eleitores com voto facultativo.
 SELECT t.ano,
@@ -59,10 +67,11 @@ JOIN dw.dim_local l ON f.sk_local = l.sk_local
 JOIN dw.dim_faixa_etaria fe ON f.sk_faixa_etaria = fe.sk_faixa_etaria
 WHERE t.nr_turno = 1
   AND l.exterior = FALSE
+  AND l.sk_local <> 0
 GROUP BY t.ano, t.nr_turno, fe.faixa_etaria_agrupada
 ORDER BY t.ano, fe.faixa_etaria_agrupada;
 
--- C4 Gradiente de escolaridade por eleição (1º turno, sem o exterior)
+-- C4 Gradiente de escolaridade por eleição (1º turno)
 SELECT t.ano,
        t.nr_turno,
        es.cd_grau_escolaridade,
@@ -76,6 +85,7 @@ JOIN dw.dim_local l ON f.sk_local = l.sk_local
 JOIN dw.dim_escolaridade es ON f.sk_escolaridade = es.sk_escolaridade
 WHERE t.nr_turno = 1
   AND l.exterior = FALSE
+  AND l.sk_local <> 0
 GROUP BY t.ano, t.nr_turno, es.cd_grau_escolaridade, es.ds_grau_escolaridade
 ORDER BY t.ano, es.cd_grau_escolaridade;
 
@@ -178,7 +188,7 @@ JOIN classes c ON f.sk_local = c.sk_local AND t.ano = c.ano
 GROUP BY c.criterio, t.ano, t.nr_turno, c.quintil
 ORDER BY c.criterio, t.ano, t.nr_turno, c.quintil;
 
--- C8 Os 10 municípios com maior taxa de abstenção em cada eleição e turno (sem o exterior)
+-- C8 Os 10 municípios com maior taxa de abstenção em cada eleição e turno
 WITH por_municipio AS (
     SELECT t.ano,
            t.nr_turno,
@@ -225,6 +235,7 @@ WITH por_turno AS (
     JOIN dw.dim_local l ON f.sk_local = l.sk_local
     WHERE f.tem_2o_turno = TRUE
       AND l.exterior = FALSE
+      AND l.sk_local <> 0
       AND t.nr_turno IN (1, 2)
     GROUP BY t.ano, t.nr_turno, l.sg_uf
 )
