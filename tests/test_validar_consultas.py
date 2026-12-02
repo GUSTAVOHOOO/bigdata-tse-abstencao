@@ -89,3 +89,52 @@ def test_inteiro_com_diferenca_de_um_e_acusado():
     a = pd.DataFrame({"k": [1, 2], "n": [10, 20]})
     b = pd.DataFrame({"k": [1, 2], "n": [10, 21]})
     assert any("'n'" in p for p in comparar(a, b, ["k"]))
+
+
+# --- fix 1: `comparar` não pode depender do índice dos DataFrames ---------------------------------
+def test_indice_invertido_sem_reset_index_e_igual():
+    a = _base()
+    b = a.iloc[::-1]  # o índice fica 2, 1, 0
+    assert comparar(a, b, ["ano", "uf"]) == []
+
+
+def test_linha_unica_com_indices_diferentes_acusa_a_diferenca():
+    a = pd.DataFrame({"k": [1], "v": [0.5]}, index=[5])
+    b = pd.DataFrame({"k": [1], "v": [0.7]}, index=[7])
+    problemas = comparar(a, b, ["k"])
+    assert problemas and any("'v'" in p for p in problemas)
+
+
+def test_frame_filtrado_acusa_o_valor_e_nao_chave_repetida():
+    big = pd.DataFrame({"k": [1, 2, 3, 4, 5], "v": [0.1, 0.2, 0.3, 0.4, 0.5]})
+    a = big[big.k > 2]  # índice 2, 3, 4
+    b = a.copy()
+    b.loc[3, "v"] = 0.9
+    problemas = comparar(a, b, ["k"])
+    assert any("'v'" in p for p in problemas)
+    assert not any("repetida" in p for p in problemas)
+    assert comparar(a, a.copy(), ["k"]) == []
+
+
+# --- Minor 2: guardas que faltavam ------------------------------------------------------------------
+def test_chave_repetida_e_acusada():
+    a = pd.DataFrame({"k": [1, 1, 2], "v": [1, 2, 3]})
+    problemas = comparar(a, a.copy(), ["k"])
+    assert any("repetida" in p for p in problemas)
+
+
+def test_nulo_contra_valor_e_diferenca():
+    a = pd.DataFrame({"k": [1, 2], "v": [0.5, np.nan]})
+    b = pd.DataFrame({"k": [1, 2], "v": [0.5, 0.0]})
+    assert any("'v'" in p for p in comparar(a, b, ["k"]))
+    c = pd.DataFrame({"k": [1, 2], "n": pd.array([3, None], dtype="Int64")})
+    d = pd.DataFrame({"k": [1, 2], "n": pd.array([3, 0], dtype="Int64")})
+    assert any("'n'" in p for p in comparar(c, d, ["k"]))
+
+
+def test_chaves_nulas_se_alinham():
+    a = pd.DataFrame({"k": pd.array([1, None], dtype="Int64"), "v": [10, 20]})
+    b = pd.DataFrame({"k": [np.nan, 1.0], "v": [20, 10]})
+    assert comparar(a, b, ["k"]) == []
+    b2 = b.assign(v=[21, 10])
+    assert any("'v'" in p for p in comparar(a, b2, ["k"]))

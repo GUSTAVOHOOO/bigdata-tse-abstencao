@@ -143,6 +143,7 @@ def comparar(a: pd.DataFrame, b: pd.DataFrame, chaves: list[str], tol: float = T
     diferença absoluta máxima `tol`, e nulo dos dois lados é igual. Acusa coluna a mais ou a menos, linha
     faltante em `b`, linha extra em `b`, chave repetida e valor diferente.
     """
+    a, b = a.reset_index(drop=True), b.reset_index(drop=True)  # o índice de quem chama não conta
     problemas: list[str] = []
     so_a = [c for c in a.columns if c not in b.columns]
     so_b = [c for c in b.columns if c not in a.columns]
@@ -157,7 +158,7 @@ def comparar(a: pd.DataFrame, b: pd.DataFrame, chaves: list[str], tol: float = T
 
     na, nb = pd.DataFrame(index=a.index), pd.DataFrame(index=b.index)
     for c in comuns:
-        na[c], nb[c] = _normalizar_par(a[c].reset_index(drop=True), b[c].reset_index(drop=True))
+        na[c], nb[c] = _normalizar_par(a[c], b[c])
     repetidas = False
     for nome, df in (("a", na), ("b", nb)):
         n = int(df.duplicated(subset=chaves).sum())
