@@ -33,3 +33,6 @@ O subconjunto da tabela fato carregado na camada de serviço. É o mesmo nos doi
 
 ## Tabela agregada
 Um resumo pré-calculado sobre a base **completa** (por UF, município ou perfil). É a fonte dos números oficiais do painel.
+
+## Fonte complementar
+Base oficial do TSE sobre o perfil do eleitorado incorporada à camada bruta para garantir o volume mínimo de 50 milhões de registros, sem alterar a tabela fato de comparecimento e abstenção.

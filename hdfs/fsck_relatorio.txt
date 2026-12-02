@@ -1,0 +1,46 @@
+Comando executado no container `jupyter`:
+`hdfs fsck /datalake/bronze -files -blocks -locations`
+
+Status: HEALTHY
+ Number of data-nodes:	2
+ Number of racks:		1
+ Total dirs:			12
+ Total symlinks:		0
+
+Replicated Blocks:
+ Total size:	15326055301 B
+ Total files:	226
+ Total blocks (validated):	266 (avg. block size 57616749 B)
+ Minimally replicated blocks:	266 (100.0 %)
+ Over-replicated blocks:	0 (0.0 %)
+ Under-replicated blocks:	0 (0.0 %)
+ Mis-replicated blocks:		0 (0.0 %)
+ Default replication factor:	2
+ Average block replication:	2.0
+ Missing blocks:		0
+ Corrupt blocks:		0
+ Missing replicas:		0 (0.0 %)
+ Blocks queued for replication:	0
+
+Erasure Coded Block Groups:
+ Total size:	0 B
+ Total files:	0
+ Total block groups (validated):	0
+ Minimally erasure-coded block groups:	0
+ Over-erasure-coded block groups:	0
+ Under-erasure-coded block groups:	0
+ Unsatisfactory placement block groups:	0
+ Average block group size:	0.0
+ Missing block groups:		0
+ Corrupt block groups:		0
+ Missing internal blocks:	0
+ Blocks queued for replication:	0
+FSCK ended at Wed Dec 02 00:58:02 UTC 2026 in 42 milliseconds
+
+The filesystem under path '/datalake/bronze' is HEALTHY
+
+Uso de disco por fonte (`hdfs dfs -du -s -h`):
+14.3 G  28.5 G  /datalake/bronze
+12.6 G  25.2 G  /datalake/bronze/tse
+1.7 G   3.3 G   /datalake/bronze/tse_eleitorado
+1.1 M   2.3 M   /datalake/bronze/ibge
