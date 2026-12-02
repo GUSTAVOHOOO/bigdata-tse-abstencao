@@ -10,7 +10,7 @@ Repositório: <https://github.com/GUSTAVOHOOO/bigdata-tse-abstencao>. Os noteboo
 
 O trabalho pergunta quando vale a pena usar processamento distribuído e qual modelo de armazenamento, relacional ou de documentos, serve melhor ao consumo analítico. A base é o perfil de comparecimento e abstenção do TSE nas eleições de 2012 a 2024, com população e PIB municipal do IBGE: 57.668.683 linhas brutas, 14,27 GiB de CSV. A Parte 1 tratou 2018 a 2024 com pandas e DuckDB. A Parte 2 levou a série inteira para um cluster Hadoop e Spark em Docker, em camadas Bronze, Silver e Gold (esquema estrela com 43.404.730 células de perfil), publicou uma amostra de 1% da fato e as tabelas agregadas no Supabase e no MongoDB Atlas e montou um painel Streamlit. Doze experimentos medem o desempenho.
 
-Três conclusões. Primeira, a abstenção no 1º turno subiu de 16,4% (2012) para 21,7% (2024), com pico de 23,1% em 2020, e é maior aos 70 anos ou mais (51,1% em 2024). Segunda, o processamento distribuído não foi mais rápido: com 13,5 GB de CSV, o DuckDB levou 21 s numa máquina, o Spark 51 a 54 s e o pandas ficou sem memória neste host. O Spark só mostrou ganho ao passar de 1 para 4 executores (2,3 vezes). Terceira, o Supabase respondeu as dez consultas analíticas em 0,09 a 0,36 s e o MongoDB em 0,62 a 11,1 s, com os mesmos resultados e 89 MB contra 304 MB. A recomendação é Spark com Parquet para construir a Gold e o Supabase para servir o painel.
+Três conclusões. Primeira, a abstenção no 1º turno subiu de 16,4% (2012) para 21,7% (2024), com pico de 23,1% em 2020, e é maior aos 70 anos ou mais (51,1% em 2024). Segunda, o processamento distribuído não foi mais rápido: com 13,5 GB de CSV, o DuckDB levou 21 s numa máquina, o Spark 51 a 54 s e o pandas ficou sem memória neste host. O Spark só mostrou ganho ao passar de 1 para 4 executores (2,3 vezes). Terceira, o Supabase respondeu às dez consultas analíticas em 0,09 a 0,36 s e o MongoDB em 0,62 a 11,1 s, com os mesmos resultados e 89 MB contra 304 MB. A recomendação é Spark com Parquet para construir a Gold e o Supabase para servir o painel.
 
 # 2. Contexto e perguntas de pesquisa
 
@@ -22,7 +22,7 @@ De cada cinco eleitores aptos, cerca de um não foi votar no 1º turno das elei�
 4. Quais UFs e regiões têm as maiores taxas, e 2020 (pandemia) foi um ponto fora da curva?
 5. Municípios mais populosos ou com maior PIB per capita se abstêm mais ou menos?
 
-Com a série de 2012 a 2024, a Parte 1 tinha quatro pontos e não separava o tipo de eleição de choques como a pandemia. A Parte 2 refaz as perguntas com sete eleições (três gerais e quatro municipais) e acrescenta duas, de método: quanto custa processar a base em pandas, DuckDB, Spark local e Spark no cluster, e quanto custa servi-la ao painel pelo Supabase, pelo MongoDB Atlas e pelo Spark SQL. Toda taxa é a razão das somas (abstenções ÷ aptos) dentro de um turno, sem o exterior, salvo quando dito. Os aptos do 1º turno voltam no 2º, então somar turnos dobraria o denominador.
+A Parte 1 cobria 2018 a 2024 e tinha quatro pontos e não separava o tipo de eleição de choques como a pandemia. A Parte 2 refaz as perguntas com sete eleições (três gerais e quatro municipais) e acrescenta duas, de método: quanto custa processar a base em pandas, DuckDB, Spark local e Spark no cluster, e quanto custa servi-la ao painel pelo Supabase, pelo MongoDB Atlas e pelo Spark SQL. Toda taxa é a razão das somas (abstenções ÷ aptos) dentro de um turno, sem o exterior, salvo quando dito. Os aptos do 1º turno voltam no 2º, então somar turnos dobraria o denominador.
 
 # 3. Parte 1 resumida
 
@@ -62,7 +62,7 @@ O processo de negócio é o comparecimento e a abstenção do eleitorado nas ele
 
 As medidas aditivas são `qt_aptos`, `qt_comparecimento`, `qt_abstencao` e as quantidades de voto facultativo (aptos não soma entre turnos). A taxa de abstenção, o PIB per capita e as abstenções por 100 mil habitantes são não aditivos e sempre recalculados da razão das somas. População e PIB são semiaditivos: somam entre municípios, não entre anos. As três agregadas (`agg_uf_eleicao_turno`, `agg_municipio_eleicao_turno` e `agg_perfil_eleicao`, 355, 56.949 e 3.045 linhas) alimentam os números oficiais do painel. O dicionário completo está em `reports/dicionario_gold.md`.
 
-![Figura 1. Modelo dimensional da Gold.](figuras/modelo_dimensional.png){width=62%}
+![Figura 1. Modelo dimensional da Gold.](figuras/modelo_dimensional.png){width=84%}
 
 | Consulta | Pergunta | Técnica |
 |---|---|---|
@@ -197,7 +197,7 @@ E4 (formato). A `fato_comparecimento` ocupa 2.447 MB em CSV, 303 MB em Parquet c
 
 : Tabela 6. E5 a E8, no cluster com 4 executores e a fato completa.
 
-E5 (particionamento). Com o filtro de 2022, a cópia particionada lê 14,0 MB e a não particionada, 153,5 MB, a mesma consulta com o mesmo filtro. O tempo, porém, mal mudou (1,29 e 1,49 s, dentro do desvio): a leitura é tão curta que o agendamento do Spark domina. Sem filtro, a cópia particionada ficou um pouco mais lenta (1,89 contra 1,43 s), efeito de ler mais diretórios. A poda de partições economiza bytes, e o ganho de tempo só aparece com volumes maiores.
+E5 (particionamento). Com o filtro de 2022, a cópia particionada lê 14,0 MB e a não particionada, 153,5 MB, a mesma consulta com o mesmo filtro. O tempo, porém, mal mudou (1,29 e 1,49 s, dentro do desvio): a leitura é tão curta que o agendamento do Spark domina. Sem filtro, a cópia particionada ficou um pouco mais lenta (1,89 contra 1,43 s), provavelmente por ler mais diretórios, o que o experimento não isolou. A poda de partições economiza bytes, e o ganho de tempo só aparece com volumes maiores.
 
 ![Figura 12. E6: a mesma consulta na Silver, na Gold e na tabela agregada.](figuras/p2_perf_04_camadas.png){width=60%}
 
@@ -211,7 +211,7 @@ E8 (cache). Com a tabela em cache, a consulta caiu de 2,13 para 1,11 s, 1,9 vez.
 
 ![Figura 13. E9 e E10: tempo das dez consultas nas três tecnologias e divisão entre servidor e rede.](figuras/p2_perf_05_consultas_nuvem.png){width=86%}
 
-E9 (C1 a C10 nas três tecnologias). Sobre o mesmo recorte de 434.717 linhas, o Supabase levou de 0,09 a 0,36 s (mediana por consulta), o Spark SQL de 0,93 a 1,91 s e o MongoDB de 0,62 a 11,14 s (Anexo B). O Supabase foi o mais rápido nas dez consultas, de 3,5 a 31 vezes mais que o MongoDB. O MongoDB perde feio na C7 (11,1 s), que classifica todos os municípios em quintis com `$unionWith` e `$lookup`; o Spark SQL ganha do MongoDB na C7 (1,48 contra 11,14 s) e empata na C8. Os desvios ficam abaixo de 0,07 s nos bancos, e a primeira execução (fria) do Spark SQL na C1 levou 17,3 s, pela subida da sessão. A latência de rede medida (`SELECT 1` e `ping`) é de cerca de 21,8 ms no Supabase e 20,2 ms no MongoDB, na mediana.
+E9 (C1 a C10 nas três tecnologias). Sobre o mesmo recorte de 434.717 linhas, o Supabase levou de 0,09 a 0,36 s (mediana por consulta), o Spark SQL de 0,93 a 1,91 s e o MongoDB de 0,62 a 11,14 s (Anexo B). O Supabase foi o mais rápido nas dez consultas, de 3,5 a 31 vezes mais que o MongoDB. O MongoDB é muito mais lento na C7 (11,1 s), que classifica todos os municípios em quintis com `$unionWith` e `$lookup`; o Spark SQL ganha do MongoDB na C7 (1,48 contra 11,14 s) e empata na C8. Os desvios ficam abaixo de 0,07 s nos bancos, e a primeira execução (fria) do Spark SQL na C1 levou 17,3 s, pela subida da sessão. A latência de rede medida (`SELECT 1` e `ping`) é de cerca de 21,8 ms no Supabase e 20,2 ms no MongoDB, na mediana.
 
 E10 (tempo do servidor). No MongoDB, o servidor responde por 95% a 99,6% do tempo medido no cliente (por exemplo, 692 ms de 715 ms na C1) e a rede, por menos de 3,2%. No Supabase, o servidor aparece com 80% a 89% e a rede com 5% a 17%. O tempo do servidor no Supabase vem do `EXPLAIN ANALYZE`, que mede cada nó do plano e infla o resultado: na C1, o servidor registra 137 ms enquanto o tempo total da mesma consulta no E9 é de 118 ms. Os valores do Supabase são, portanto, um teto, e a conclusão vale para a ordem de grandeza: nas consultas curtas a rede custa cerca de 20 ms, e o resto é trabalho do banco.
 
@@ -239,7 +239,7 @@ E11 (com e sem índices). Nas dez consultas C1 a C10 os índices não mudam nada
 
 : Tabela 8. E12: carga de 100.000 linhas da fato.
 
-E12 (carga). O `COPY` foi 27 vezes mais rápido que o JDBC, mas essa comparação mistura método e caminho de rede: o `COPY` roda do host e o JDBC, de dentro do contêiner, com a sessão do Spark. No MongoDB, aumentar o lote de 1.000 para 5.000 e para 20.000 documentos reduziu o tempo em 2,9 e 2,5 vezes, e o lote de 20.000 teve a maior variação, com uma repetição fora do padrão (16,9 s). O pico de dados do Atlas durante o experimento foi de 337,8 MB, 174 MB abaixo da cota.
+E12 (carga). O `COPY` foi 27 vezes mais rápido que o JDBC, mas essa comparação mistura método e caminho de rede: o `COPY` roda do host e o JDBC, de dentro do contêiner, com a sessão do Spark. No MongoDB, aumentar o lote de 1.000 para 5.000 e para 20.000 documentos reduziu o tempo em 2,9 e 2,5 vezes, e o lote de 20.000 teve a maior variação, com uma repetição fora do padrão (16,9 s). O pico do Atlas durante o experimento foi de 337,8 MB de dados mais 27,6 MB de índices, cerca de 365 MB, 147 MB abaixo da cota de 512 MB.
 
 # 9. Discussão
 
@@ -261,7 +261,7 @@ Respondendo à pergunta central: para esta base e estas consultas, o processamen
 
 O processamento distribuído custa configuração, memória e tempo de agendamento. Na carga de 13,5 GB esse custo não foi compensado, e as consultas curtas sobre o recorte (0,9 a 1,9 s no Spark SQL contra 0,1 a 0,4 s no Supabase) mostram o mesmo: um job do Spark tem piso de cerca de um segundo. O benefício aparece quando os dados excedem a memória, como na carga completa para o pandas, e quando o armazenamento precisa ser compartilhado e replicado. O formato pesa mais que o motor: trocar CSV por Parquet com zstd reduziu o espaço 11 vezes e a leitura 17 vezes.
 
-O data warehouse na Gold compensa por três razões medidas: a consulta fica mais rápida a cada camada (3,24, 2,24 e 0,15 s), as chaves substitutas e as dimensões padronizam as dez consultas, que dão o mesmo resultado em três motores, e as agregadas pequenas (0,01 MB) bastam para o painel. O custo é construir e manter o modelo: 357 s por reconstrução e a necessidade de refazer o recorte se a Silver ganhar um município ou uma faixa nova.
+O data warehouse na Gold compensa por três razões medidas: a consulta fica mais rápida a cada camada (3,24, 2,24 e 0,15 s), as chaves substitutas e as dimensões padronizam as dez consultas, que dão o mesmo resultado em três motores, e as agregadas pequenas (de 0,01 a 2,5 MB em Parquet, de 0,08 a 11,86 MB no Supabase) bastam para o painel. O custo é construir e manter o modelo: 357 s por reconstrução e a necessidade de refazer o recorte se a Silver ganhar um município ou uma faixa nova.
 
 O Supabase combina com um esquema estrela: a Gold virou 264 linhas de SQL quase copiadas, carregou em 17,5 s e responde em décimos de segundo. O MongoDB mostrou o ponto fraco do modelo de documentos nesta base, que é essencialmente agregação sobre uma tabela larga, com uma junção (C7) e sem hierarquia que justifique aninhar. Os documentos pesam 4,5 vezes mais por linha, a carga é 29 vezes mais lenta e a consulta com junção levou 11 s. Os índices compostos funcionam bem nas consultas seletivas, mas sem vantagem sobre o Postgres aqui.
 
