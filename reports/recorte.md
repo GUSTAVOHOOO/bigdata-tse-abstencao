@@ -33,47 +33,49 @@ No Mongo, o piloto montou 10.000 documentos da fato no formato da Task 7 e os in
 
 ### O que a carga real mostrou
 
-A carga da Task 7 com 0,035 parou no meio: o Atlas bloqueou as escritas (`you are over your space quota, using 512 MB of 512 MB`) com 890.000 documentos na coleção, quando o `dataSize` chegou a 512,08 MB. A cota do M0 não olha o tamanho comprimido (`storageSize`), como o piloto supôs: ela olha o tamanho dos dados sem compressão, e o piloto só mediu a parte comprimida. O mais provável é que a cota some também os índices (o `dataSize` mais o `indexSize` na hora do bloqueio dava 537,7 MB, perto de 512 MiB), e por isso todas as contas abaixo usam `dataSize + indexSize`.
+A carga da Task 7 com 0,035 parou no meio: o Atlas bloqueou as escritas (`you are over your space quota, using 512 MB of 512 MB`) com 890.000 documentos na coleção, quando o `dataSize` chegou a 512,08 MB. A cota do M0 não olha o tamanho comprimido (`storageSize`), como o piloto supôs: ela olha o tamanho dos dados sem compressão, e o piloto só mediu a parte comprimida. O mais provável é que a cota some também os índices (o `dataSize` mais o `indexSize` na hora do bloqueio dava 537,7 MB, perto de 512 MiB), e por isso as contas abaixo usam `dataSize + indexSize`.
 
-Medidas da carga final, com a fração 0,015 e os índices criados DEPOIS da inserção (`mongodb/tamanho.json`):
+A fração 0,015 coube na cota (438,49 MB, 85,6% de 512 MB), mas passou da meta de 400 MB que o enunciado do trabalho pede ("ocupar no máximo cerca de 400 MB em cada serviço") e deixava só 74 MB livres no Atlas para os experimentos da Task 9 (E11 apaga e recria índices, E12 carrega lotes numa coleção de rascunho). Por isso a fração final é 0,010.
+
+Medidas da carga final, com a fração 0,010 e os índices criados DEPOIS da inserção (`mongodb/tamanho.json`):
 
 | Coleção | Documentos | BSON (`dataSize`) | Armazenado (`storageSize`) | Índices |
 |---|---|---|---|---|
-| `fato_celulas` | 651.387 | 374,95 MB (575 bytes por documento) | 56,85 MB | 30,23 MB (19,39 só do `_id`) |
-| `municipios` | 5.571 | 5,54 MB | 2,77 MB | 0,33 MB |
-| `agg_uf_eleicao_turno` | 355 | 0,07 MB | 0,07 MB | 0,07 MB |
-| `agg_municipio_eleicao_turno` | 56.949 | 23,48 MB | 13,55 MB | 2,74 MB |
-| `agg_perfil_eleicao` | 3.045 | 0,89 MB | 0,41 MB | 0,18 MB |
-| Banco inteiro | 717.307 | 404,94 MB | 73,65 MB | 33,55 MB |
+| `fato_celulas` | 434.717 | 250,24 MB (575 bytes por documento) | 39,10 MB | 20,36 MB |
+| `municipios` | 5.571 | 5,54 MB | 1,39 MB | 0,23 MB |
+| `agg_uf_eleicao_turno` | 355 | 0,07 MB | 0,04 MB | 0,05 MB |
+| `agg_municipio_eleicao_turno` | 56.949 | 23,48 MB | 6,86 MB | 2,15 MB |
+| `agg_perfil_eleicao` | 3.045 | 0,89 MB | 0,21 MB | 0,14 MB |
+| Banco inteiro | 500.637 | 280,22 MB | 47,60 MB | 22,93 MB |
 
-O banco inteiro ocupa 438,49 MB entre dados e índices sem compressão, 85,6% da cota de 512 MB, e 107,20 MB já comprimidos (`storageSize + indexSize`). Por documento da fato, o BSON tem 575 bytes (o piloto, sem o `_id` de 12 bytes e o cabeçalho, deu 558,7) e o armazenado tem cerca de 134 bytes entre dados e índices. Os 237,6 bytes do piloto eram o pior caso de dois, e não uma medida compacta: a carga real, com os índices depois, ficou bem abaixo disso, mas isso não ajuda quando o limite é o tamanho sem compressão.
+O banco inteiro ocupa **303,15 MB** entre dados e índices sem compressão (`dataSize + indexSize`: 59,2% da cota de 512 MB, 96,8 MB abaixo da meta de 400 MB e 209 MB abaixo da cota) e 70,53 MB já comprimidos (`storageSize + indexSize`). Por documento da fato, o BSON tem 575 bytes (o piloto, sem o `_id` e o cabeçalho, deu 558,7) e o total entre dados e índices sem compressão é de 622 bytes. Os 237,6 bytes do piloto eram o pior caso de dois e mediam só o tamanho comprimido, que não é o que a cota conta.
 
 ### Conta final
 
-Com o tamanho sem compressão, cada documento da fato custa 622 bytes entre dados e índices (374,95 MB e 30,23 MB em 651.387 documentos), e as coleções auxiliares ocupam 33,3 MB. Na fração `f`, o banco tem `622 × 43.404.730 × f + 33,3 MB`:
+Cada documento da fato custa 622 bytes entre dados e índices sem compressão, e as coleções auxiliares ocupam 33,3 MB. Na fração `f`, o banco tem `622 × 43.404.730 × f + 33,3 MB`:
 
-- Limite de 512 MB do M0: (512 − 33,3) ÷ (622 × 43.404.730) = 0,0177, que arredondado para baixo é 0,015.
-- Meta de 400 MB: (400 − 33,3) ÷ (622 × 43.404.730) = 0,0136, que daria 0,010.
+- Meta de 400 MB: (400 − 33,3) ÷ (622 × 43.404.730) = 0,0136, que arredondado para baixo a um múltiplo de 0,005 é **0,010**.
+- Limite de 512 MB do M0: 0,0177, o que daria 0,015 (438,49 MB medidos, descartado pelos motivos acima).
 
-A fração é **0,015**: é a maior que cabe na cota de 512 MB com folga (74 MB, 14%). Ela passa da meta de 400 MB (438,49 MB medidos), e a escolha de 0,010 no lugar dela fica anotada como alternativa no relatório da Task 7. O Supabase ficou em 118,09 MB, bem abaixo do limite.
+A fração é **0,010** nos dois bancos, porque o Supabase e o Mongo precisam ter a mesma amostra. O Supabase ficou em 89,21 MB.
 
 ## Resultado do recorte
 
-Com a fração 0,015 o recorte tem 651.387 linhas, ou 1,5007% da fato. O estrato mais raro ainda recebe linhas.
+Com a fração 0,010 o recorte tem 434.717 linhas, ou 1,0015% da fato. O estrato mais raro ainda recebe linhas.
 
 Fração obtida nos 355 estratos eleição × turno × UF (o detalhe está em `reports/recorte_estratos.csv`):
 
 | Estratos | Quantidade | Mínima | Mediana | Máxima |
 |---|---|---|---|---|
-| Todos | 355 | 0,0120 | 0,0150 | 0,0175 |
-| Com 2.000 linhas ou mais na Gold | 353 | 0,0120 | 0,0150 | 0,0175 |
-| Com menos de 2.000 linhas | 2 | 0,0128 | 0,0130 | 0,0131 |
+| Todos | 355 | 0,0061 | 0,0100 | 0,0129 |
+| Com 2.000 linhas ou mais na Gold | 353 | 0,0080 | 0,0100 | 0,0129 |
+| Com menos de 2.000 linhas | 2 | 0,0061 | 0,0064 | 0,0067 |
 
-Nenhum estrato ficou vazio. O menor tem 1.142 linhas na Gold (2024, 2º turno, Tocantins) e 15 na amostra. Entre os maiores, a fração varia de 0,0120 (2020, 2º turno, Amapá, 25 de 2.075 linhas) a 0,0175 (2014, 1º turno, Amapá, 181 de 10.321).
+Nenhum estrato ficou vazio. O menor tem 1.142 linhas na Gold (2024, 2º turno, Tocantins) e 7 na amostra. Entre os maiores, a fração varia de 0,0080 (2014, 2º turno, Amapá, 83 de 10.321 linhas) a 0,0129 (2012, 2º turno, Rio Grande do Norte, 77 de 5.956).
 
 ## Exportação
 
-A exportação roda no contêiner `jupyter` e grava Parquet com compressão zstd em `data/gold/servico/` (a pasta do host). Ela também grava o catálogo `dw.fato_recorte`, com os arquivos em `hdfs:///datalake/gold/fato_recorte`, e um `manifesto.json` com a fração e as linhas de cada tabela. Os arquivos não vão para o git. A exportação foi refeita com 0,015 depois que a carga do Mongo com 0,035 estourou a cota.
+A exportação roda no contêiner `jupyter` e grava Parquet com compressão zstd em `data/gold/servico/` (a pasta do host). Ela também grava o catálogo `dw.fato_recorte`, com os arquivos em `hdfs:///datalake/gold/fato_recorte`, e um `manifesto.json` com a fração e as linhas de cada tabela. Os arquivos não vão para o git. A primeira exportação foi de 0,035; depois foi refeita com 0,015 e, por fim, com 0,010, que é a vigente.
 
 | Tabela | Linhas | Tamanho do Parquet |
 |---|---|---|
@@ -83,12 +85,12 @@ A exportação roda no contêiner `jupyter` e grava Parquet com compressão zstd
 | dim_escolaridade | 9 | 1,3 KB |
 | dim_perfil_demografico | 18 | 1,8 KB |
 | ibge_municipio_ano | 38.983 | 733,8 KB |
-| fato_recorte | 651.387 | 3,83 MB |
+| fato_recorte | 434.717 | 2,69 MB |
 | agg_uf_eleicao_turno | 355 | 11,0 KB |
 | agg_municipio_eleicao_turno | 56.949 | 2,42 MB |
 | agg_perfil_eleicao | 3.045 | 66,9 KB |
 
-A exportação levou 42,0 segundos de relógio dentro do Spark.
+A exportação levou 39,7 segundos de relógio dentro do Spark.
 
 ## Carga no Supabase
 
@@ -96,27 +98,28 @@ A carga apaga as tabelas uma a uma (`drop table if exists dw.<tabela> cascade`),
 
 | Etapa | Segundos |
 |---|---|
-| Apagar e criar as tabelas (`schema.sql`) | 0,5 |
-| dim_tempo, dim_escolaridade, dim_perfil_demografico | 0,1 cada |
-| dim_faixa_etaria | 0,2 |
+| Apagar e criar as tabelas (`schema.sql`) | 0,6 |
+| dim_tempo, dim_perfil_demografico | 0,1 cada |
+| dim_faixa_etaria | 0,1 |
+| dim_escolaridade | 0,2 |
 | dim_local | 0,2 |
 | ibge_municipio_ano | 0,4 |
-| fato_recorte | 19,4 |
+| fato_recorte | 12,4 |
 | agg_uf_eleicao_turno | 0,1 |
-| agg_municipio_eleicao_turno | 1,1 |
+| agg_municipio_eleicao_turno | 1,4 |
 | agg_perfil_eleicao | 0,2 |
-| Índices (`indices.sql`) | 1,9 |
-| `grant` e `analyze` | 0,9 |
+| Índices (`indices.sql`) | 1,1 |
+| `grant` e `analyze` | 0,6 |
 
-Tamanho final (`supabase/tamanho.csv`): a `fato_recorte` ocupa 88,47 MB (55,25 de dados e 33,19 de índices, 135,8 bytes por linha, com 7 índices), `agg_municipio_eleicao_turno` 11,86 MB, `ibge_municipio_ano` 4,27 MB, `agg_perfil_eleicao` 0,95 MB, `dim_local` 0,84 MB e as demais tabelas menos de 0,1 MB. O banco inteiro tem 118,09 MB, abaixo dos 380 MB da regra e dos 500 MB do plano.
+Tamanho final (`supabase/tamanho.csv`): a `fato_recorte` ocupa 59,60 MB (36,90 de dados e 22,67 de índices, 137,1 bytes por linha, com 7 índices), `agg_municipio_eleicao_turno` 11,86 MB, `ibge_municipio_ano` 4,27 MB, `agg_perfil_eleicao` 0,95 MB, `dim_local` 0,84 MB e as demais tabelas menos de 0,1 MB. O banco inteiro tem 89,21 MB, abaixo dos 380 MB da regra e dos 500 MB do plano.
 
 ## Carga no MongoDB Atlas
 
-O código está em `mongodb/` (`documentos.py`, `carga.py`, `pipelines.py`). A carga apaga e recria as cinco coleções, insere em lotes de 5.000 documentos e cria os índices depois da inserção. Tempos da carga final (a inserção da fato é lenta no M0, cerca de 1.000 documentos por segundo): `fato_celulas` 641,6 s, `municipios` 9,6 s, `agg_uf_eleicao_turno` 2,0 s, `agg_municipio_eleicao_turno` 55,1 s, `agg_perfil_eleicao` 4,1 s e os índices 6,2 s no total. As medidas de tamanho estão na seção "A fração e a conta".
+O código está em `mongodb/` (`documentos.py`, `carga.py`, `pipelines.py`). A carga apaga e recria as cinco coleções, insere em lotes de 5.000 documentos e cria os índices depois da inserção. Tempos da carga final (a inserção da fato é lenta no M0, cerca de 1.000 documentos por segundo): `fato_celulas` 433,5 s, `municipios` 10,7 s, `agg_uf_eleicao_turno` 2,0 s, `agg_municipio_eleicao_turno` 55,1 s, `agg_perfil_eleicao` 4,0 s e os índices 4,8 s no total. As medidas de tamanho estão na seção "A fração e a conta".
 
 ## As consultas no Supabase
 
-As dez consultas portadas ficam em `supabase/consultas.sql` e rodam sobre `dw.fato_recorte`. Todas devolvem linhas. Com o usuário de carga e com o somente leitura, que tem um limite de 60 segundos por consulta, todas terminam em menos de 1 segundo na carga de 0,015 (a mais lenta, a C7, leva 0,4 s):
+As dez consultas portadas ficam em `supabase/consultas.sql` e rodam sobre `dw.fato_recorte`. Todas devolvem linhas. Com o usuário de carga e com o somente leitura, que tem um limite de 60 segundos por consulta, todas terminam em menos de 1 segundo na carga de 0,010 (a mais lenta, a C7, leva 0,4 s):
 
 | Consulta | Linhas |
 |---|---|
@@ -137,28 +140,28 @@ Os planos de C1, C5 e C7 estão em `supabase/explain/`. As três consultas fazem
 
 ## Conferência com o Spark e erro da amostra
 
-A C1 sobre `dw.fato_recorte` (0,015) rodou no Spark e no Supabase. As 14 linhas são iguais: a diferença nas somas de aptos e abstenção é zero e a maior diferença na taxa é zero. A validação completa das dez consultas entre Spark, Supabase e Mongo fica para a Task 8.
+A C1 sobre `dw.fato_recorte` (0,010) rodou no Spark e no Supabase. As 14 linhas são iguais: a diferença nas somas de aptos e abstenção é zero e a maior diferença na taxa é zero. A validação completa das dez consultas entre Spark, Supabase e Mongo fica para a Task 8.
 
 A taxa da amostra contra a taxa da Gold completa (`dw.agg_uf_eleicao_turno`, sem o exterior), em pontos percentuais:
 
 | Eleição e turno | Amostra | Gold completa | Erro (pp) |
 |---|---|---|---|
-| 2012, 1º | 16,580% | 16,411% | +0,169 |
-| 2012, 2º | 18,824% | 19,114% | −0,290 |
-| 2014, 1º | 19,020% | 19,293% | −0,273 |
-| 2014, 2º | 21,065% | 21,001% | +0,064 |
-| 2016, 1º | 17,539% | 17,580% | −0,041 |
-| 2016, 2º | 20,806% | 21,384% | −0,578 |
-| 2018, 1º | 20,130% | 20,193% | −0,063 |
-| 2018, 2º | 21,336% | 21,164% | +0,172 |
-| 2020, 1º | 23,110% | 23,149% | −0,039 |
-| 2020, 2º | 29,862% | 29,531% | +0,330 |
-| 2022, 1º | 20,913% | 20,788% | +0,125 |
-| 2022, 2º | 20,543% | 20,418% | +0,126 |
-| 2024, 1º | 21,520% | 21,677% | −0,157 |
-| 2024, 2º | 30,372% | 29,259% | +1,112 |
+| 2012, 1º | 16,573% | 16,411% | +0,162 |
+| 2012, 2º | 18,444% | 19,114% | −0,671 |
+| 2014, 1º | 18,862% | 19,293% | −0,431 |
+| 2014, 2º | 21,072% | 21,001% | +0,071 |
+| 2016, 1º | 17,447% | 17,580% | −0,133 |
+| 2016, 2º | 20,810% | 21,384% | −0,573 |
+| 2018, 1º | 20,030% | 20,193% | −0,163 |
+| 2018, 2º | 21,156% | 21,164% | −0,009 |
+| 2020, 1º | 23,232% | 23,149% | +0,083 |
+| 2020, 2º | 29,954% | 29,531% | +0,422 |
+| 2022, 1º | 21,002% | 20,788% | +0,214 |
+| 2022, 2º | 20,851% | 20,418% | +0,433 |
+| 2024, 1º | 21,586% | 21,677% | −0,091 |
+| 2024, 2º | 30,688% | 29,259% | +1,429 |
 
-O erro absoluto médio é de 0,253 ponto percentual e o máximo, de 1,112 (2024, 2º turno, uma eleição pequena). Nos 1º turnos, que têm mais linhas, o erro fica abaixo de 0,28 ponto. Com a fração de 0,035 o erro médio era de 0,150 e o máximo, de 0,616; a redução para 0,015 custou precisão. Por isso o painel mostra as taxas oficiais pelas agregadas, calculadas sobre a base completa, e usa a fato amostrada nos filtros finos.
+O erro absoluto médio é de 0,349 ponto percentual e o máximo, de 1,429 (2024, 2º turno, uma eleição pequena). Nos 1º turnos, que têm mais linhas, o erro fica abaixo de 0,44 ponto. Com a fração de 0,035 o erro médio era de 0,150 e o máximo, de 0,616; com 0,015, 0,253 e 1,112; a redução para 0,010 custou precisão. Por isso o painel mostra as taxas oficiais pelas agregadas, calculadas sobre a base completa, e usa a fato amostrada nos filtros finos.
 
 ## Leitura somente com o usuário do painel
 

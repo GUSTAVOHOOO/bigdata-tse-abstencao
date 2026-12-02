@@ -1,75 +1,75 @@
-GroupAggregate  (cost=71319.49..75891.85 rows=76206 width=96) (actual time=451.377..478.173 rows=118 loops=1)
+GroupAggregate  (cost=60661.08..65243.22 rows=76369 width=96) (actual time=400.236..425.146 rows=118 loops=1)
   Group Key: ('populacao'::text), m.ano, m.nr_turno, quintil_pop.quintil
-  Buffers: shared hit=7562, temp read=1534 written=1704
-  ->  Sort  (cost=71319.49..71510.01 rows=76206 width=56) (actual time=451.128..467.458 rows=111739 loops=1)
+  Buffers: shared hit=5322, temp read=1527 written=1698
+  ->  Sort  (cost=60661.08..60852.00 rows=76369 width=56) (actual time=399.976..414.450 rows=111239 loops=1)
         Sort Key: ('populacao'::text), m.ano, m.nr_turno, quintil_pop.quintil
-        Sort Method: external merge  Disk: 5472kB
-        Buffers: shared hit=7562, temp read=1534 written=1704
-        ->  Merge Join  (cost=61777.96..63612.84 rows=76206 width=56) (actual time=350.266..389.947 rows=111739 loops=1)
+        Sort Method: external merge  Disk: 5448kB
+        Buffers: shared hit=5322, temp read=1527 written=1698
+        ->  Merge Join  (cost=51100.85..52937.99 rows=76369 width=56) (actual time=303.038..342.483 rows=111239 loops=1)
               Merge Cond: ((m.ano = quintil_pop.ano) AND (m.sk_local = quintil_pop.sk_local))
-              Buffers: shared hit=7562, temp read=850 written=1016
-              ->  Sort  (cost=43476.83..43574.58 rows=39102 width=24) (actual time=208.851..213.583 rows=56580 loops=1)
+              Buffers: shared hit=5322, temp read=846 written=1013
+              ->  Sort  (cost=32799.93..32897.90 rows=39186 width=24) (actual time=162.337..166.933 rows=56253 loops=1)
                     Sort Key: m.ano, m.sk_local
-                    Sort Method: external merge  Disk: 2112kB
-                    Buffers: shared hit=6746, temp read=386 written=549
-                    ->  Subquery Scan on m  (cost=39254.07..40494.33 rows=39102 width=24) (actual time=175.626..188.247 rows=56580 loops=1)
-                          Buffers: shared hit=6746, temp read=122 written=284
-                          ->  Finalize HashAggregate  (cost=39254.07..40103.31 rows=39102 width=24) (actual time=175.624..184.204 rows=56580 loops=1)
+                    Sort Method: external merge  Disk: 2104kB
+                    Buffers: shared hit=4506, temp read=382 written=546
+                    ->  Subquery Scan on m  (cost=28567.49..29810.42 rows=39186 width=24) (actual time=129.074..141.636 rows=56253 loops=1)
+                          Buffers: shared hit=4506, temp read=119 written=282
+                          ->  Finalize HashAggregate  (cost=28567.49..29418.56 rows=39186 width=24) (actual time=129.072..137.611 rows=56253 loops=1)
                                 Group Key: t.ano, t.nr_turno, f.sk_local
-                                Batches: 5  Memory Usage: 4401kB  Disk Usage: 1584kB
-                                Buffers: shared hit=6746, temp read=122 written=284
-                                ->  Gather  (cost=29436.10..37479.20 rows=39102 width=24) (actual time=149.866..159.955 rows=59216 loops=1)
+                                Batches: 5  Memory Usage: 4401kB  Disk Usage: 1576kB
+                                Buffers: shared hit=4506, temp read=119 written=282
+                                ->  Gather  (cost=19981.13..26788.82 rows=39186 width=24) (actual time=103.506..113.419 rows=59404 loops=1)
                                       Workers Planned: 1
                                       Workers Launched: 1
-                                      Buffers: shared hit=6746
-                                      ->  Partial HashAggregate  (cost=28436.10..32569.00 rows=39102 width=24) (actual time=147.323..153.207 rows=29608 loops=2)
+                                      Buffers: shared hit=4506
+                                      ->  Partial HashAggregate  (cost=18981.13..21870.22 rows=39186 width=24) (actual time=100.438..106.108 rows=29702 loops=2)
                                             Group Key: t.ano, t.nr_turno, f.sk_local
                                             Batches: 1  Memory Usage: 3985kB
-                                            Buffers: shared hit=6746
+                                            Buffers: shared hit=4506
                                             Worker 0:  Batches: 1  Memory Usage: 3857kB
-                                            ->  Hash Join  (cost=1.34..11867.03 rows=383169 width=16) (actual time=0.040..87.337 rows=325694 loops=2)
+                                            ->  Hash Join  (cost=1.34..7923.41 rows=255716 width=16) (actual time=0.048..58.588 rows=217358 loops=2)
                                                   Hash Cond: (f.sk_tempo = t.sk_tempo)
-                                                  Buffers: shared hit=6746
-                                                  ->  Parallel Seq Scan on fato_recorte f  (cost=0.00..10575.69 rows=383169 width=16) (actual time=0.007..21.983 rows=325694 loops=2)
-                                                        Buffers: shared hit=6744
-                                                  ->  Hash  (cost=1.15..1.15 rows=15 width=8) (actual time=0.020..0.021 rows=15 loops=2)
+                                                  Buffers: shared hit=4506
+                                                  ->  Parallel Seq Scan on fato_recorte f  (cost=0.00..7061.16 rows=255716 width=16) (actual time=0.006..14.573 rows=217358 loops=2)
+                                                        Buffers: shared hit=4504
+                                                  ->  Hash  (cost=1.15..1.15 rows=15 width=8) (actual time=0.021..0.022 rows=15 loops=2)
                                                         Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                                         Buffers: shared hit=2
                                                         ->  Seq Scan on dim_tempo t  (cost=0.00..1.15 rows=15 width=8) (actual time=0.014..0.016 rows=15 loops=2)
                                                               Buffers: shared hit=2
-              ->  Materialize  (cost=18301.13..18690.91 rows=77956 width=42) (actual time=141.407..158.268 rows=111773 loops=1)
+              ->  Materialize  (cost=18300.92..18690.69 rows=77955 width=42) (actual time=140.692..157.450 rows=111459 loops=1)
                     Buffers: shared hit=816, temp read=464 written=467
-                    ->  Sort  (cost=18301.13..18496.02 rows=77956 width=42) (actual time=141.404..150.089 rows=77959 loops=1)
+                    ->  Sort  (cost=18300.92..18495.81 rows=77955 width=42) (actual time=140.689..149.357 rows=77959 loops=1)
                           Sort Key: quintil_pop.ano, quintil_pop.sk_local
                           Sort Method: external merge  Disk: 2608kB
                           Buffers: shared hit=816, temp read=464 written=467
-                          ->  Append  (cost=3867.37..10560.76 rows=77956 width=42) (actual time=16.560..102.381 rows=77959 loops=1)
+                          ->  Append  (cost=3867.37..10560.64 rows=77955 width=42) (actual time=16.082..101.645 rows=77959 loops=1)
                                 Buffers: shared hit=816, temp read=138 written=139
-                                ->  Subquery Scan on quintil_pop  (cost=3867.37..5134.10 rows=38977 width=42) (actual time=16.559..26.248 rows=38982 loops=1)
+                                ->  Subquery Scan on quintil_pop  (cost=3867.37..5134.10 rows=38977 width=42) (actual time=16.081..25.795 rows=38982 loops=1)
                                       Buffers: shared hit=408
-                                      ->  WindowAgg  (cost=3867.37..4744.33 rows=38977 width=14) (actual time=16.557..23.441 rows=38982 loops=1)
+                                      ->  WindowAgg  (cost=3867.37..4744.33 rows=38977 width=14) (actual time=16.075..22.977 rows=38982 loops=1)
                                             Buffers: shared hit=408
-                                            ->  Sort  (cost=3867.35..3964.79 rows=38977 width=10) (actual time=15.974..18.044 rows=38982 loops=1)
+                                            ->  Sort  (cost=3867.35..3964.79 rows=38977 width=10) (actual time=15.427..17.750 rows=38982 loops=1)
                                                   Sort Key: ibge_municipio_ano.ano, ibge_municipio_ano.populacao, ibge_municipio_ano.sk_local
                                                   Sort Method: quicksort  Memory: 2155kB
                                                   Buffers: shared hit=408
-                                                  ->  Seq Scan on ibge_municipio_ano  (cost=0.00..895.29 rows=38977 width=10) (actual time=0.016..3.079 rows=38982 loops=1)
+                                                  ->  Seq Scan on ibge_municipio_ano  (cost=0.00..895.29 rows=38977 width=10) (actual time=0.014..2.664 rows=38982 loops=1)
                                                         Filter: ((populacao IS NOT NULL) AND (populacao > 0))
                                                         Rows Removed by Filter: 1
                                                         Buffers: shared hit=408
-                                ->  Subquery Scan on quintil_pib  (cost=3770.08..5036.88 rows=38979 width=42) (actual time=59.016..71.463 rows=38977 loops=1)
+                                ->  Subquery Scan on quintil_pib  (cost=3770.00..5036.76 rows=38978 width=42) (actual time=58.598..71.145 rows=38977 loops=1)
                                       Buffers: shared hit=408, temp read=138 written=139
-                                      ->  WindowAgg  (cost=3770.08..4647.09 rows=38979 width=22) (actual time=59.015..68.668 rows=38977 loops=1)
+                                      ->  WindowAgg  (cost=3770.00..4646.98 rows=38978 width=22) (actual time=58.597..68.291 rows=38977 loops=1)
                                             Buffers: shared hit=408, temp read=138 written=139
-                                            ->  Sort  (cost=3770.06..3867.51 rows=38979 width=18) (actual time=57.846..63.596 rows=38977 loops=1)
+                                            ->  Sort  (cost=3769.98..3867.42 rows=38978 width=18) (actual time=57.436..63.174 rows=38977 loops=1)
                                                   Sort Key: ibge_municipio_ano_1.ano, ibge_municipio_ano_1.pib_per_capita, ibge_municipio_ano_1.sk_local
                                                   Sort Method: external merge  Disk: 1104kB
                                                   Buffers: shared hit=408, temp read=138 written=139
-                                                  ->  Seq Scan on ibge_municipio_ano ibge_municipio_ano_1  (cost=0.00..797.83 rows=38979 width=18) (actual time=0.014..2.851 rows=38977 loops=1)
+                                                  ->  Seq Scan on ibge_municipio_ano ibge_municipio_ano_1  (cost=0.00..797.83 rows=38978 width=18) (actual time=0.011..2.770 rows=38977 loops=1)
                                                         Filter: (pib_per_capita IS NOT NULL)
                                                         Rows Removed by Filter: 6
                                                         Buffers: shared hit=408
 Planning:
   Buffers: shared hit=7
-Planning Time: 0.338 ms
-Execution Time: 479.751 ms
+Planning Time: 0.577 ms
+Execution Time: 427.417 ms

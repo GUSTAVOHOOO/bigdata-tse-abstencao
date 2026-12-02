@@ -1,41 +1,41 @@
-Finalize GroupAggregate  (cost=18679.49..18680.55 rows=7 width=60) (actual time=211.864..215.042 rows=14 loops=1)
+Finalize GroupAggregate  (cost=12849.27..12850.34 rows=7 width=60) (actual time=142.445..145.248 rows=14 loops=1)
   Group Key: t.ano, t.nr_turno, t.tipo_eleicao
-  Buffers: shared hit=6932
-  ->  Gather Merge  (cost=18679.49..18680.29 rows=7 width=28) (actual time=211.850..215.019 rows=28 loops=1)
+  Buffers: shared hit=4638
+  ->  Gather Merge  (cost=12849.27..12850.08 rows=7 width=28) (actual time=142.432..145.223 rows=28 loops=1)
         Workers Planned: 1
         Workers Launched: 1
-        Buffers: shared hit=6932
-        ->  Sort  (cost=17679.48..17679.49 rows=7 width=28) (actual time=209.432..209.437 rows=14 loops=2)
+        Buffers: shared hit=4638
+        ->  Sort  (cost=11849.26..11849.28 rows=7 width=28) (actual time=139.967..139.971 rows=14 loops=2)
               Sort Key: t.ano, t.nr_turno, t.tipo_eleicao
               Sort Method: quicksort  Memory: 25kB
-              Buffers: shared hit=6932
+              Buffers: shared hit=4638
               Worker 0:  Sort Method: quicksort  Memory: 25kB
-              ->  Partial HashAggregate  (cost=17679.31..17679.38 rows=7 width=28) (actual time=209.409..209.414 rows=14 loops=2)
+              ->  Partial HashAggregate  (cost=11849.10..11849.17 rows=7 width=28) (actual time=139.943..139.948 rows=14 loops=2)
                     Group Key: t.ano, t.nr_turno, t.tipo_eleicao
                     Batches: 1  Memory Usage: 24kB
-                    Buffers: shared hit=6917
+                    Buffers: shared hit=4623
                     Worker 0:  Batches: 1  Memory Usage: 24kB
-                    ->  Hash Join  (cost=223.05..13051.67 rows=370211 width=20) (actual time=1.345..141.535 rows=324124 loops=2)
+                    ->  Hash Join  (cost=196.05..8760.75 rows=247068 width=20) (actual time=1.332..94.808 rows=216308 loops=2)
                           Hash Cond: (f.sk_tempo = t.sk_tempo)
-                          Buffers: shared hit=6917
-                          ->  Hash Join  (cost=221.71..11803.95 rows=370211 width=12) (actual time=1.304..89.106 rows=324124 loops=2)
+                          Buffers: shared hit=4623
+                          ->  Hash Join  (cost=194.71..7927.62 rows=247068 width=12) (actual time=1.296..59.851 rows=216308 loops=2)
                                 Hash Cond: (f.sk_local = l.sk_local)
-                                Buffers: shared hit=6904
-                                ->  Parallel Seq Scan on fato_recorte f  (cost=0.00..10575.69 rows=383169 width=16) (actual time=0.006..23.108 rows=325694 loops=2)
-                                      Buffers: shared hit=6744
-                                ->  Hash  (cost=152.07..152.07 rows=5571 width=4) (actual time=1.274..1.275 rows=5571 loops=2)
+                                Buffers: shared hit=4610
+                                ->  Parallel Seq Scan on fato_recorte f  (cost=0.00..7061.16 rows=255716 width=16) (actual time=0.007..15.133 rows=217358 loops=2)
+                                      Buffers: shared hit=4504
+                                ->  Hash  (cost=125.08..125.08 rows=5571 width=4) (actual time=1.256..1.257 rows=5571 loops=2)
                                       Buckets: 8192  Batches: 1  Memory Usage: 260kB
-                                      Buffers: shared hit=160
-                                      ->  Seq Scan on dim_local l  (cost=0.00..152.07 rows=5571 width=4) (actual time=0.011..0.668 rows=5571 loops=2)
+                                      Buffers: shared hit=106
+                                      ->  Seq Scan on dim_local l  (cost=0.00..125.08 rows=5571 width=4) (actual time=0.009..0.655 rows=5571 loops=2)
                                             Filter: ((NOT exterior) AND (sk_local <> 0))
                                             Rows Removed by Filter: 195
-                                            Buffers: shared hit=160
-                          ->  Hash  (cost=1.15..1.15 rows=15 width=16) (actual time=0.021..0.022 rows=15 loops=2)
+                                            Buffers: shared hit=106
+                          ->  Hash  (cost=1.15..1.15 rows=15 width=16) (actual time=0.021..0.021 rows=15 loops=2)
                                 Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                 Buffers: shared hit=2
                                 ->  Seq Scan on dim_tempo t  (cost=0.00..1.15 rows=15 width=16) (actual time=0.013..0.015 rows=15 loops=2)
                                       Buffers: shared hit=2
 Planning:
   Buffers: shared hit=21
-Planning Time: 0.344 ms
-Execution Time: 215.122 ms
+Planning Time: 0.312 ms
+Execution Time: 145.312 ms

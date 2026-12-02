@@ -116,7 +116,7 @@
             },
             "slotBasedPlan": {
               "slots": "$$RESULT=s23 env: { s5 = {\"tempo.ano\" : 1, \"tempo.turno\" : 1} }",
-              "stages": "[4] project [s23 = newObj(\"_id\", s20, \"qt_aptos\", s21, \"qt_abstencao\", s22)] \n[4] project [s20 = newObj(\"ano\", s11, \"nr_turno\", s12, \"cod_ibge\", s15), s21 = doubleDoubleSumFinalize(s18), s22 = doubleDoubleSumFinalize(s19)] \n[4] group [s11, s12, s15] [s18 = aggDoubleDoubleSum(s13), s19 = aggDoubleDoubleSum(s14)] spillSlots[s16, s17] mergingExprs[aggMergeDoubleDoubleSums(s16), aggMergeDoubleDoubleSums(s17)] \n[4] project [s11 = traverseP(s10, lambda(l20.0) { getField(move(l20.0), \"ano\") }, 1), s12 = traverseP(s10, lambda(l21.0) { getField(move(l21.0), \"turno\") }, 1), s13 = traverseP(s9, lambda(l22.0) { getField(move(l22.0), \"aptos\") }, 1), s14 = traverseP(s9, lambda(l23.0) { getField(move(l23.0), \"abstencao\") }, 1), s15 = traverseP(s8, lambda(l24.0) { getField(move(l24.0), \"cod_ibge\") }, 1)] \n[2] filter {(!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l9.0) { \n        if (isObject(l9.0) ?: false) \n        then traverseF(getField(move(l9.0), \"cod_ibge\"), lambda(l10.0) { ((\n            if (typeMatch(l10.0, 1024) ?: true) \n            then null \n            else move(l10.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && (!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l11.0) { \n        if (isObject(l11.0) ?: false) \n        then traverseF(getField(move(l11.0), \"cod_tse\"), lambda(l12.0) { ((\n            if (typeMatch(l12.0, 1024) ?: true) \n            then null \n            else move(l12.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && traverseF(s8, lambda(l13.0) { traverseF(getField(move(l13.0), \"exterior\"), lambda(l14.0) { ((move(l14.0) == false) ?: false) }, false) }, false)))} \n[2] nlj inner [] [s1, s2, s3, s4, s5] \n    left \n        [1] ixseek KS(2C0FCC2B020104) KS(2C0FCC2B02FE04) s4 s1 s2 s3 [] @\"4a8e6f2e-c573-4195-a62b-58e05fb94023\" @\"tempo.ano_1_tempo.turno_1\" true \n    right \n        [2] limit 1ll \n        [2] seek s1 s6 s7 s2 s3 s4 s5 none none [s8 = local, s9 = qt, s10 = tempo] @\"4a8e6f2e-c573-4195-a62b-58e05fb94023\" true false \n"
+              "stages": "[4] project [s23 = newObj(\"_id\", s20, \"qt_aptos\", s21, \"qt_abstencao\", s22)] \n[4] project [s20 = newObj(\"ano\", s11, \"nr_turno\", s12, \"cod_ibge\", s13), s21 = doubleDoubleSumFinalize(s18), s22 = doubleDoubleSumFinalize(s19)] \n[4] group [s11, s12, s13] [s18 = aggDoubleDoubleSum(s14), s19 = aggDoubleDoubleSum(s15)] spillSlots[s16, s17] mergingExprs[aggMergeDoubleDoubleSums(s16), aggMergeDoubleDoubleSums(s17)] \n[4] project [s11 = traverseP(s10, lambda(l20.0) { getField(move(l20.0), \"ano\") }, 1), s12 = traverseP(s10, lambda(l21.0) { getField(move(l21.0), \"turno\") }, 1), s13 = traverseP(s8, lambda(l22.0) { getField(move(l22.0), \"cod_ibge\") }, 1), s14 = traverseP(s9, lambda(l23.0) { getField(move(l23.0), \"aptos\") }, 1), s15 = traverseP(s9, lambda(l24.0) { getField(move(l24.0), \"abstencao\") }, 1)] \n[2] filter {(!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l9.0) { \n        if (isObject(l9.0) ?: false) \n        then traverseF(getField(move(l9.0), \"cod_ibge\"), lambda(l10.0) { ((\n            if (typeMatch(l10.0, 1024) ?: true) \n            then null \n            else move(l10.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && (!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l11.0) { \n        if (isObject(l11.0) ?: false) \n        then traverseF(getField(move(l11.0), \"cod_tse\"), lambda(l12.0) { ((\n            if (typeMatch(l12.0, 1024) ?: true) \n            then null \n            else move(l12.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && traverseF(s8, lambda(l13.0) { traverseF(getField(move(l13.0), \"exterior\"), lambda(l14.0) { ((move(l14.0) == false) ?: false) }, false) }, false)))} \n[2] nlj inner [] [s1, s2, s3, s4, s5] \n    left \n        [1] ixseek KS(2C0FCC2B020104) KS(2C0FCC2B02FE04) s4 s1 s2 s3 [] @\"0cb07045-83d4-4266-b4e8-aecfc4e8f04b\" @\"tempo.ano_1_tempo.turno_1\" true \n    right \n        [2] limit 1ll \n        [2] seek s1 s6 s7 s2 s3 s4 s5 none none [s8 = local, s9 = qt, s10 = tempo] @\"0cb07045-83d4-4266-b4e8-aecfc4e8f04b\" true false \n"
             }
           },
           "rejectedPlans": [
@@ -262,19 +262,19 @@
         },
         "executionStats": {
           "executionSuccess": true,
-          "nReturned": 5566,
-          "executionTimeMillis": 1413,
-          "totalKeysExamined": 65450,
-          "totalDocsExamined": 65450,
+          "nReturned": 5551,
+          "executionTimeMillis": 1312,
+          "totalKeysExamined": 43567,
+          "totalDocsExamined": 43567,
           "executionStages": {
             "stage": "project",
             "planNodeId": 4,
-            "nReturned": 5566,
-            "executionTimeMillisEstimate": 201,
+            "nReturned": 5551,
+            "executionTimeMillisEstimate": 136,
             "opens": 1,
             "closes": 1,
-            "saveState": 26,
-            "restoreState": 26,
+            "saveState": 22,
+            "restoreState": 22,
             "isEOF": 1,
             "projections": {
               "23": "newObj(\"_id\", s20, \"qt_aptos\", s21, \"qt_abstencao\", s22) "
@@ -282,36 +282,36 @@
             "inputStage": {
               "stage": "project",
               "planNodeId": 4,
-              "nReturned": 5566,
-              "executionTimeMillisEstimate": 199,
+              "nReturned": 5551,
+              "executionTimeMillisEstimate": 135,
               "opens": 1,
               "closes": 1,
-              "saveState": 26,
-              "restoreState": 26,
+              "saveState": 22,
+              "restoreState": 22,
               "isEOF": 1,
               "projections": {
-                "20": "newObj(\"ano\", s11, \"nr_turno\", s12, \"cod_ibge\", s15) ",
+                "20": "newObj(\"ano\", s11, \"nr_turno\", s12, \"cod_ibge\", s13) ",
                 "21": "doubleDoubleSumFinalize(s18) ",
                 "22": "doubleDoubleSumFinalize(s19) "
               },
               "inputStage": {
                 "stage": "group",
                 "planNodeId": 4,
-                "nReturned": 5566,
-                "executionTimeMillisEstimate": 199,
+                "nReturned": 5551,
+                "executionTimeMillisEstimate": 135,
                 "opens": 1,
                 "closes": 1,
-                "saveState": 26,
-                "restoreState": 26,
+                "saveState": 22,
+                "restoreState": 22,
                 "isEOF": 1,
                 "groupBySlots": [
                   11,
                   12,
-                  15
+                  13
                 ],
                 "expressions": {
-                  "18": "aggDoubleDoubleSum(s13) ",
-                  "19": "aggDoubleDoubleSum(s14) ",
+                  "18": "aggDoubleDoubleSum(s14) ",
+                  "19": "aggDoubleDoubleSum(s15) ",
                   "initExprs": {
                     "18": null,
                     "19": null
@@ -329,52 +329,52 @@
                 "inputStage": {
                   "stage": "project",
                   "planNodeId": 4,
-                  "nReturned": 64859,
-                  "executionTimeMillisEstimate": 183,
+                  "nReturned": 43170,
+                  "executionTimeMillisEstimate": 109,
                   "opens": 1,
                   "closes": 1,
-                  "saveState": 26,
-                  "restoreState": 26,
+                  "saveState": 22,
+                  "restoreState": 22,
                   "isEOF": 1,
                   "projections": {
                     "11": "traverseP(s10, lambda(l20.0) { getField(move(l20.0), \"ano\") }, 1) ",
                     "12": "traverseP(s10, lambda(l21.0) { getField(move(l21.0), \"turno\") }, 1) ",
-                    "13": "traverseP(s9, lambda(l22.0) { getField(move(l22.0), \"aptos\") }, 1) ",
-                    "14": "traverseP(s9, lambda(l23.0) { getField(move(l23.0), \"abstencao\") }, 1) ",
-                    "15": "traverseP(s8, lambda(l24.0) { getField(move(l24.0), \"cod_ibge\") }, 1) "
+                    "13": "traverseP(s8, lambda(l22.0) { getField(move(l22.0), \"cod_ibge\") }, 1) ",
+                    "14": "traverseP(s9, lambda(l23.0) { getField(move(l23.0), \"aptos\") }, 1) ",
+                    "15": "traverseP(s9, lambda(l24.0) { getField(move(l24.0), \"abstencao\") }, 1) "
                   },
                   "inputStage": {
                     "stage": "filter",
                     "planNodeId": 2,
-                    "nReturned": 64859,
-                    "executionTimeMillisEstimate": 157,
+                    "nReturned": 43170,
+                    "executionTimeMillisEstimate": 96,
                     "opens": 1,
                     "closes": 1,
-                    "saveState": 26,
-                    "restoreState": 26,
+                    "saveState": 22,
+                    "restoreState": 22,
                     "isEOF": 1,
-                    "numTested": 65450,
+                    "numTested": 43567,
                     "filter": "(!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l9.0) { \n        if (isObject(l9.0) ?: false) \n        then traverseF(getField(move(l9.0), \"cod_ibge\"), lambda(l10.0) { ((\n            if (typeMatch(l10.0, 1024) ?: true) \n            then null \n            else move(l10.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && (!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l11.0) { \n        if (isObject(l11.0) ?: false) \n        then traverseF(getField(move(l11.0), \"cod_tse\"), lambda(l12.0) { ((\n            if (typeMatch(l12.0, 1024) ?: true) \n            then null \n            else move(l12.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && traverseF(s8, lambda(l13.0) { traverseF(getField(move(l13.0), \"exterior\"), lambda(l14.0) { ((move(l14.0) == false) ?: false) }, false) }, false))) ",
                     "inputStage": {
                       "stage": "nlj",
                       "planNodeId": 2,
-                      "nReturned": 65450,
-                      "executionTimeMillisEstimate": 99,
+                      "nReturned": 43567,
+                      "executionTimeMillisEstimate": 75,
                       "opens": 1,
                       "closes": 1,
-                      "saveState": 26,
-                      "restoreState": 26,
+                      "saveState": 22,
+                      "restoreState": 22,
                       "isEOF": 1,
-                      "totalDocsExamined": 65450,
-                      "totalKeysExamined": 65450,
+                      "totalDocsExamined": 43567,
+                      "totalKeysExamined": 43567,
                       "collectionScans": 0,
-                      "collectionSeeks": 65450,
+                      "collectionSeeks": 43567,
                       "indexScans": 0,
                       "indexSeeks": 1,
                       "indexesUsed": [
                         "tempo.ano_1_tempo.turno_1"
                       ],
-                      "innerOpens": 65450,
+                      "innerOpens": 43567,
                       "innerCloses": 1,
                       "outerProjects": [],
                       "outerCorrelated": [
@@ -387,17 +387,17 @@
                       "outerStage": {
                         "stage": "ixseek",
                         "planNodeId": 1,
-                        "nReturned": 65450,
-                        "executionTimeMillisEstimate": 27,
+                        "nReturned": 43567,
+                        "executionTimeMillisEstimate": 9,
                         "opens": 1,
                         "closes": 1,
-                        "saveState": 26,
-                        "restoreState": 26,
+                        "saveState": 22,
+                        "restoreState": 22,
                         "isEOF": 1,
                         "indexName": "tempo.ano_1_tempo.turno_1",
-                        "keysExamined": 65450,
+                        "keysExamined": 43567,
                         "seeks": 1,
-                        "numReads": 65451,
+                        "numReads": 43568,
                         "indexKeySlot": 4,
                         "recordIdSlot": 1,
                         "snapshotIdSlot": 2,
@@ -410,25 +410,25 @@
                       "innerStage": {
                         "stage": "limit",
                         "planNodeId": 2,
-                        "nReturned": 65450,
-                        "executionTimeMillisEstimate": 61,
-                        "opens": 65450,
+                        "nReturned": 43567,
+                        "executionTimeMillisEstimate": 63,
+                        "opens": 43567,
                         "closes": 1,
-                        "saveState": 26,
-                        "restoreState": 26,
+                        "saveState": 22,
+                        "restoreState": 22,
                         "isEOF": 1,
                         "limit": 1,
                         "inputStage": {
                           "stage": "seek",
                           "planNodeId": 2,
-                          "nReturned": 65450,
-                          "executionTimeMillisEstimate": 61,
-                          "opens": 65450,
+                          "nReturned": 43567,
+                          "executionTimeMillisEstimate": 53,
+                          "opens": 43567,
                           "closes": 1,
-                          "saveState": 26,
-                          "restoreState": 26,
+                          "saveState": 22,
+                          "restoreState": 22,
                           "isEOF": 0,
-                          "numReads": 65450,
+                          "numReads": 43567,
                           "recordSlot": 6,
                           "recordIdSlot": 7,
                           "seekRecordIdSlot": 1,
@@ -456,8 +456,8 @@
           }
         }
       },
-      "nReturned": 5566,
-      "executionTimeMillisEstimate": 204
+      "nReturned": 5551,
+      "executionTimeMillisEstimate": 141
     },
     {
       "$lookup": {
@@ -492,21 +492,21 @@
           "preserveNullAndEmptyArrays": false
         }
       },
-      "totalDocsExamined": 5569,
-      "totalKeysExamined": 5569,
+      "totalDocsExamined": 5554,
+      "totalKeysExamined": 5554,
       "collectionScans": 0,
       "indexesUsed": [
         "_id_"
       ],
-      "nReturned": 5566,
-      "executionTimeMillisEstimate": 1144
+      "nReturned": 5551,
+      "executionTimeMillisEstimate": 1040
     },
     {
       "$unwind": {
         "path": "$m.ibge"
       },
-      "nReturned": 5566,
-      "executionTimeMillisEstimate": 1144
+      "nReturned": 5551,
+      "executionTimeMillisEstimate": 1040
     },
     {
       "$project": {
@@ -518,16 +518,16 @@
         "ibge_ano": "$m.ibge",
         "_id": false
       },
-      "nReturned": 5566,
-      "executionTimeMillisEstimate": 1144
+      "nReturned": 5551,
+      "executionTimeMillisEstimate": 1040
     },
     {
       "$facet": {
         "populacao": [
           {
             "$internalFacetTeeConsumer": {},
-            "nReturned": 5566,
-            "executionTimeMillisEstimate": 1144
+            "nReturned": 5551,
+            "executionTimeMillisEstimate": 1040
           },
           {
             "$match": {
@@ -549,8 +549,8 @@
                 }
               ]
             },
-            "nReturned": 5566,
-            "executionTimeMillisEstimate": 1152
+            "nReturned": 5551,
+            "executionTimeMillisEstimate": 1044
           },
           {
             "$project": {
@@ -563,8 +563,8 @@
                 "qt_abstencao": "$qt_abstencao"
               }
             },
-            "nReturned": 5566,
-            "executionTimeMillisEstimate": 1157
+            "nReturned": 5551,
+            "executionTimeMillisEstimate": 1049
           },
           {
             "$unionWith": {
@@ -602,20 +602,20 @@
                     "executionStats": {
                       "executionSuccess": true,
                       "nReturned": 5571,
-                      "executionTimeMillis": 1502,
+                      "executionTimeMillis": 1401,
                       "totalKeysExamined": 0,
                       "totalDocsExamined": 5571,
                       "executionStages": {
                         "isCached": false,
                         "stage": "PROJECTION_SIMPLE",
                         "nReturned": 5571,
-                        "executionTimeMillisEstimate": 6,
+                        "executionTimeMillisEstimate": 3,
                         "works": 5572,
                         "advanced": 5571,
                         "needTime": 0,
                         "needYield": 0,
-                        "saveState": 9,
-                        "restoreState": 9,
+                        "saveState": 10,
+                        "restoreState": 10,
                         "isEOF": 1,
                         "transformBy": {
                           "ibge": 1,
@@ -625,13 +625,13 @@
                         "inputStage": {
                           "stage": "COLLSCAN",
                           "nReturned": 5571,
-                          "executionTimeMillisEstimate": 6,
+                          "executionTimeMillisEstimate": 0,
                           "works": 5572,
                           "advanced": 5571,
                           "needTime": 0,
                           "needYield": 0,
-                          "saveState": 9,
-                          "restoreState": 9,
+                          "saveState": 10,
+                          "restoreState": 10,
                           "isEOF": 1,
                           "direction": "forward",
                           "docsExamined": 5571
@@ -640,14 +640,14 @@
                     }
                   },
                   "nReturned": 5571,
-                  "executionTimeMillisEstimate": 17
+                  "executionTimeMillisEstimate": 9
                 },
                 {
                   "$unwind": {
                     "path": "$ibge"
                   },
                   "nReturned": 38983,
-                  "executionTimeMillisEstimate": 18
+                  "executionTimeMillisEstimate": 10
                 },
                 {
                   "$match": {
@@ -675,7 +675,7 @@
                     ]
                   },
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 51
+                  "executionTimeMillisEstimate": 46
                 },
                 {
                   "$project": {
@@ -685,7 +685,7 @@
                     "_id": false
                   },
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 52
+                  "executionTimeMillisEstimate": 56
                 },
                 {
                   "$sort": {
@@ -700,7 +700,7 @@
                   "spills": 0,
                   "spilledDataStorageSize": 0,
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 52
+                  "executionTimeMillisEstimate": 60
                 },
                 {
                   "$_internalSetWindowFields": {
@@ -741,7 +741,7 @@
                   "maxTotalMemoryUsageBytes": 1543162,
                   "usedDisk": false,
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 76
+                  "executionTimeMillisEstimate": 85
                 },
                 {
                   "$project": {
@@ -893,12 +893,12 @@
                     }
                   },
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 84
+                  "executionTimeMillisEstimate": 87
                 }
               ]
             },
-            "nReturned": 11136,
-            "executionTimeMillisEstimate": 1241
+            "nReturned": 11121,
+            "executionTimeMillisEstimate": 1136
           },
           {
             "$group": {
@@ -915,23 +915,23 @@
             },
             "maxAccumulatorMemoryUsageBytes": {
               "quintil": 401040,
-              "linhas": 2566214
+              "linhas": 2560379
             },
-            "totalOutputDataSizeBytes": 5295514,
+            "totalOutputDataSizeBytes": 5289679,
             "usedDisk": false,
             "spills": 0,
             "spilledDataStorageSize": 0,
             "numBytesSpilledEstimate": 0,
             "spilledRecords": 0,
             "nReturned": 5570,
-            "executionTimeMillisEstimate": 1266
+            "executionTimeMillisEstimate": 1162
           },
           {
             "$unwind": {
               "path": "$linhas"
             },
-            "nReturned": 5566,
-            "executionTimeMillisEstimate": 1269
+            "nReturned": 5551,
+            "executionTimeMillisEstimate": 1162
           },
           {
             "$group": {
@@ -964,7 +964,7 @@
             "numBytesSpilledEstimate": 0,
             "spilledRecords": 0,
             "nReturned": 5,
-            "executionTimeMillisEstimate": 1273
+            "executionTimeMillisEstimate": 1169
           },
           {
             "$addFields": {
@@ -973,13 +973,13 @@
               }
             },
             "nReturned": 5,
-            "executionTimeMillisEstimate": 1273
+            "executionTimeMillisEstimate": 1169
           }
         ],
         "pib_per_capita": [
           {
             "$internalFacetTeeConsumer": {},
-            "nReturned": 5566,
+            "nReturned": 5551,
             "executionTimeMillisEstimate": 10
           },
           {
@@ -1002,8 +1002,8 @@
                 }
               ]
             },
-            "nReturned": 5566,
-            "executionTimeMillisEstimate": 20
+            "nReturned": 5551,
+            "executionTimeMillisEstimate": 19
           },
           {
             "$project": {
@@ -1016,8 +1016,8 @@
                 "qt_abstencao": "$qt_abstencao"
               }
             },
-            "nReturned": 5566,
-            "executionTimeMillisEstimate": 20
+            "nReturned": 5551,
+            "executionTimeMillisEstimate": 24
           },
           {
             "$unionWith": {
@@ -1055,14 +1055,14 @@
                     "executionStats": {
                       "executionSuccess": true,
                       "nReturned": 5571,
-                      "executionTimeMillis": 1590,
+                      "executionTimeMillis": 1491,
                       "totalKeysExamined": 0,
                       "totalDocsExamined": 5571,
                       "executionStages": {
                         "isCached": false,
                         "stage": "PROJECTION_SIMPLE",
                         "nReturned": 5571,
-                        "executionTimeMillisEstimate": 4,
+                        "executionTimeMillisEstimate": 2,
                         "works": 5572,
                         "advanced": 5571,
                         "needTime": 0,
@@ -1078,7 +1078,7 @@
                         "inputStage": {
                           "stage": "COLLSCAN",
                           "nReturned": 5571,
-                          "executionTimeMillisEstimate": 4,
+                          "executionTimeMillisEstimate": 2,
                           "works": 5572,
                           "advanced": 5571,
                           "needTime": 0,
@@ -1093,14 +1093,14 @@
                     }
                   },
                   "nReturned": 5571,
-                  "executionTimeMillisEstimate": 18
+                  "executionTimeMillisEstimate": 4
                 },
                 {
                   "$unwind": {
                     "path": "$ibge"
                   },
                   "nReturned": 38983,
-                  "executionTimeMillisEstimate": 22
+                  "executionTimeMillisEstimate": 19
                 },
                 {
                   "$match": {
@@ -1128,7 +1128,7 @@
                     ]
                   },
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 51
+                  "executionTimeMillisEstimate": 46
                 },
                 {
                   "$project": {
@@ -1138,7 +1138,7 @@
                     "_id": false
                   },
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 55
+                  "executionTimeMillisEstimate": 54
                 },
                 {
                   "$sort": {
@@ -1153,7 +1153,7 @@
                   "spills": 0,
                   "spilledDataStorageSize": 0,
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 56
+                  "executionTimeMillisEstimate": 60
                 },
                 {
                   "$_internalSetWindowFields": {
@@ -1194,7 +1194,7 @@
                   "maxTotalMemoryUsageBytes": 1543162,
                   "usedDisk": false,
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 67
+                  "executionTimeMillisEstimate": 77
                 },
                 {
                   "$project": {
@@ -1346,12 +1346,12 @@
                     }
                   },
                   "nReturned": 5570,
-                  "executionTimeMillisEstimate": 78
+                  "executionTimeMillisEstimate": 86
                 }
               ]
             },
-            "nReturned": 11136,
-            "executionTimeMillisEstimate": 105
+            "nReturned": 11121,
+            "executionTimeMillisEstimate": 113
           },
           {
             "$group": {
@@ -1368,23 +1368,23 @@
             },
             "maxAccumulatorMemoryUsageBytes": {
               "quintil": 401040,
-              "linhas": 2566214
+              "linhas": 2560379
             },
-            "totalOutputDataSizeBytes": 5295514,
+            "totalOutputDataSizeBytes": 5289679,
             "usedDisk": false,
             "spills": 0,
             "spilledDataStorageSize": 0,
             "numBytesSpilledEstimate": 0,
             "spilledRecords": 0,
             "nReturned": 5570,
-            "executionTimeMillisEstimate": 127
+            "executionTimeMillisEstimate": 136
           },
           {
             "$unwind": {
               "path": "$linhas"
             },
-            "nReturned": 5566,
-            "executionTimeMillisEstimate": 127
+            "nReturned": 5551,
+            "executionTimeMillisEstimate": 137
           },
           {
             "$group": {
@@ -1417,7 +1417,7 @@
             "numBytesSpilledEstimate": 0,
             "spilledRecords": 0,
             "nReturned": 5,
-            "executionTimeMillisEstimate": 136
+            "executionTimeMillisEstimate": 140
           },
           {
             "$addFields": {
@@ -1426,12 +1426,12 @@
               }
             },
             "nReturned": 5,
-            "executionTimeMillisEstimate": 136
+            "executionTimeMillisEstimate": 140
           }
         ]
       },
       "nReturned": 1,
-      "executionTimeMillisEstimate": 1409
+      "executionTimeMillisEstimate": 1309
     },
     {
       "$project": {
@@ -1444,21 +1444,21 @@
         }
       },
       "nReturned": 1,
-      "executionTimeMillisEstimate": 1409
+      "executionTimeMillisEstimate": 1309
     },
     {
       "$unwind": {
         "path": "$linhas"
       },
       "nReturned": 10,
-      "executionTimeMillisEstimate": 1409
+      "executionTimeMillisEstimate": 1309
     },
     {
       "$replaceRoot": {
         "newRoot": "$linhas"
       },
       "nReturned": 10,
-      "executionTimeMillisEstimate": 1409
+      "executionTimeMillisEstimate": 1309
     },
     {
       "$project": {
@@ -1549,7 +1549,7 @@
         "_id": false
       },
       "nReturned": 10,
-      "executionTimeMillisEstimate": 1409
+      "executionTimeMillisEstimate": 1310
     },
     {
       "$sort": {
@@ -1565,7 +1565,7 @@
       "spills": 0,
       "spilledDataStorageSize": 0,
       "nReturned": 10,
-      "executionTimeMillisEstimate": 1409
+      "executionTimeMillisEstimate": 1310
     }
   ],
   "queryShapeHash": "83D75615329CD77D95BED6E2AFBA8319657BC24C706622072F339999D77F26CC",
