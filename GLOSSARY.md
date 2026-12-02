@@ -23,7 +23,7 @@ Abstenção ÷ aptos, calculada **depois** de somar as células do recorte anali
 O eleitor que não é obrigado a votar: 16–17 anos, 70 anos ou mais, ou analfabeto. Fica indefinido quando a idade ou a escolaridade é desconhecida.
 
 ## Base ampliada
-A série 2012–2024 usada na Parte 2, que precisa ter pelo menos 50 milhões de células brutas. A Parte 1 cobria apenas 2018–2024.
+A série 2012–2024 usada na Parte 2, que precisa ter pelo menos 50 milhões de linhas brutas. A Parte 1 cobria apenas 2018–2024.
 
 ## Camada de serviço
 As cópias da Gold publicadas nos bancos em nuvem (Supabase e MongoDB Atlas) para o painel consumir.
@@ -36,3 +36,18 @@ Um resumo pré-calculado sobre a base **completa** (por UF, município ou perfil
 
 ## Fonte complementar
 Base oficial do TSE sobre o perfil do eleitorado incorporada à camada bruta para garantir o volume mínimo de 50 milhões de registros, sem alterar a tabela fato de comparecimento e abstenção.
+
+## Bronze, Silver e Gold
+As três camadas do data lake. A Bronze guarda os dados brutos como vieram da fonte. A Silver guarda os dados limpos, tipados e integrados, no grão da célula de perfil. A Gold guarda o modelo dimensional e as tabelas agregadas, prontas para consulta.
+
+## Estrato
+Grupo de células da mesma eleição, turno e UF. O recorte sorteia cada estrato com a mesma fração.
+
+## Execução fria e execução quente
+Nos testes de desempenho, a fria é a primeira execução de uma configuração, com planos e caches ainda vazios, e é analisada à parte. As quentes são as cinco seguintes e entram na mediana e no desvio-padrão.
+
+## Tempo do servidor
+O tempo que o banco gasta processando uma consulta, sem a rede. Fica separado do tempo medido no cliente.
+
+## Speedup
+O tempo com um executor dividido pelo tempo com n executores. A eficiência é o speedup dividido por n.

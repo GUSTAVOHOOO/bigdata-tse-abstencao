@@ -15,7 +15,7 @@ A zona eleitoral é uma dimensão degenerada: `nr_zona` fica na própria fato, p
 - Toda dimensão tem a linha `sk = 0` com o rótulo `NÃO INFORMADO`. Ela recebe só as chaves naturais nulas. Uma chave natural que existe tem membro próprio, mesmo sem outros atributos: o município do exterior, por exemplo, tem código TSE e não tem código IBGE, e fica em `dim_local` com `cd_municipio_ibge` nulo.
 - A fato nunca perde linhas e nenhuma chave estrangeira é nula (a Gold troca a nula por `0`).
 - As chaves substitutas (`sk_*`) vêm de `row_number()` ordenado pela chave natural, a partir de 1, então a numeração é a mesma a cada execução.
-- As consultas C1 a C10 deixam o exterior (UF `ZZ`) de fora, como a Parte 1 do projeto. As agregadas guardam o exterior numa linha própria, marcada em `exterior`.
+- As consultas C1 a C10 deixam de fora o exterior (UF `ZZ`), como a Parte 1 do projeto, e o membro `sk_local = 0` de `dim_local` (o cabeçalho de `warehouse/consultas.sql` registra a regra). As agregadas guardam o exterior numa linha própria, marcada em `exterior`.
 
 ## Tipos de medida
 
