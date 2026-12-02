@@ -1,0 +1,9 @@
+teste,ano,linhas_p1,linhas_gold,soma_p1,soma_gold,divergencias
+abstencoes_1o_turno_por_ano,2018,27,27,29644675,29644675,0
+abstencoes_1o_turno_por_ano,2020,26,26,34241451,34241451,0
+abstencoes_1o_turno_por_ano,2022,27,27,32379504,32379504,0
+abstencoes_1o_turno_por_ano,2024,26,26,33797125,33797125,0
+outlier_e_100k_municipio,2018,5741,5741,21,21,0
+outlier_e_100k_municipio,2020,5568,5568,4,4,0
+outlier_e_100k_municipio,2022,5751,5751,63,63,0
+outlier_e_100k_municipio,2024,5569,5569,22,22,0

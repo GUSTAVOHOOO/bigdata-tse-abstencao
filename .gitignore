@@ -18,3 +18,4 @@ __pycache__/
 .env
 .streamlit/secrets.toml
 supabase/.temp/
+!reports/consultas_gold/*.csv

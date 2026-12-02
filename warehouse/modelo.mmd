@@ -1,0 +1,104 @@
+%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "15px"}}}%%
+erDiagram
+    fato_comparecimento }o--|| dim_tempo : sk_tempo
+    fato_comparecimento }o--|| dim_local : sk_local
+    fato_comparecimento }o--|| dim_faixa_etaria : sk_faixa_etaria
+    fato_comparecimento }o--|| dim_escolaridade : sk_escolaridade
+    fato_comparecimento }o--|| dim_perfil_demografico : sk_perfil
+    ibge_municipio_ano }o--|| dim_local : sk_local
+    fato_comparecimento ||..o{ agg_uf_eleicao_turno : "deriva"
+    fato_comparecimento ||..o{ agg_municipio_eleicao_turno : "deriva"
+    fato_comparecimento ||..o{ agg_perfil_eleicao : "deriva"
+
+    fato_comparecimento {
+        int sk_tempo FK
+        int sk_local FK
+        int sk_faixa_etaria FK
+        int sk_escolaridade FK
+        int sk_perfil FK
+        smallint nr_zona "degenerada"
+        int qt_aptos
+        int qt_comparecimento
+        int qt_abstencao
+        int qt_comparec_facultativo
+        int qt_abst_facultativo
+        boolean voto_facultativo
+        boolean tem_2o_turno
+        boolean inconsistente
+        boolean perfil_implausivel
+        smallint ano "particao"
+    }
+    dim_tempo {
+        int sk_tempo PK
+        smallint ano
+        tinyint nr_turno
+        date data_turno
+        string mes_ano
+        string tipo_eleicao
+    }
+    dim_local {
+        int sk_local PK
+        string cd_municipio_tse
+        string cd_municipio_ibge
+        string nm_municipio
+        string sg_uf
+        string nm_regiao
+        boolean exterior
+    }
+    dim_faixa_etaria {
+        int sk_faixa_etaria PK
+        smallint cd_faixa_etaria
+        string ds_faixa_etaria
+        string faixa_etaria_agrupada
+        string grupo_idade
+    }
+    dim_escolaridade {
+        int sk_escolaridade PK
+        tinyint cd_grau_escolaridade
+        string ds_grau_escolaridade
+    }
+    dim_perfil_demografico {
+        int sk_perfil PK
+        tinyint cd_genero
+        string ds_genero
+        tinyint cd_estado_civil
+        string ds_estado_civil
+    }
+    ibge_municipio_ano {
+        int sk_local PK
+        smallint ano PK
+        int populacao
+        string fonte_populacao
+        bigint pib_mil_reais
+        smallint ano_pib
+        double pib_per_capita
+    }
+    agg_uf_eleicao_turno {
+        smallint ano
+        tinyint nr_turno
+        string sg_uf
+        bigint qt_aptos
+        bigint qt_abstencao
+        double taxa_abstencao
+    }
+    agg_municipio_eleicao_turno {
+        smallint ano
+        tinyint nr_turno
+        string cd_municipio_tse
+        int populacao
+        bigint qt_aptos
+        bigint qt_abstencao
+        double taxa_abstencao
+        double abstencoes_por_100k_hab
+        boolean outlier_iqr
+    }
+    agg_perfil_eleicao {
+        smallint ano
+        tinyint nr_turno
+        string faixa_etaria_agrupada
+        string ds_grau_escolaridade
+        string ds_genero
+        bigint qt_aptos
+        bigint qt_abstencao
+        double taxa_abstencao
+    }

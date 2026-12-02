@@ -1,0 +1,139 @@
+// Modelo dimensional da Gold (banco `dw`). Grão da fato: célula de perfil =
+// eleição/turno × município × zona × perfil. A zona (nr_zona) é dimensão degenerada.
+// Toda dimensão tem o membro sk = 0 com rótulo 'NÃO INFORMADO'.
+
+Project gold_abstencao {
+  database_type: 'Spark SQL (Parquet zstd)'
+  Note: 'Esquema estrela da abstenção eleitoral TSE 2012–2024, com IBGE (população e PIB)'
+}
+
+Table dim_tempo {
+  sk_tempo int [pk]
+  ano smallint
+  nr_turno tinyint
+  data_turno date
+  mes_ano string
+  tipo_eleicao string
+  Note: 'Eleição e turno. Chave natural: (ano, nr_turno).'
+}
+
+Table dim_local {
+  sk_local int [pk]
+  cd_municipio_tse string
+  cd_municipio_ibge string [null]
+  nm_municipio string
+  sg_uf string
+  nm_regiao string
+  exterior boolean
+  Note: 'Município, UF e região. Chave natural: (cd_municipio_tse, sg_uf). O exterior tem membro próprio, sem código IBGE.'
+}
+
+Table dim_faixa_etaria {
+  sk_faixa_etaria int [pk]
+  cd_faixa_etaria smallint
+  ds_faixa_etaria string
+  faixa_etaria_agrupada string
+  grupo_idade string
+}
+
+Table dim_escolaridade {
+  sk_escolaridade int [pk]
+  cd_grau_escolaridade tinyint
+  ds_grau_escolaridade string
+}
+
+Table dim_perfil_demografico {
+  sk_perfil int [pk]
+  cd_genero tinyint
+  ds_genero string
+  cd_estado_civil tinyint
+  ds_estado_civil string
+  Note: 'Dimensão lixo: o par (gênero, estado civil).'
+}
+
+Table ibge_municipio_ano {
+  sk_local int [pk]
+  ano smallint [pk]
+  populacao int [null]
+  fonte_populacao string [null]
+  pib_mil_reais bigint [null]
+  ano_pib smallint [null]
+  pib_per_capita double [null]
+  Note: 'População e PIB por município e ano de eleição (sem o exterior). Semiaditiva: soma entre municípios, não entre anos.'
+}
+
+Table fato_comparecimento {
+  sk_tempo int [not null]
+  sk_local int [not null]
+  sk_faixa_etaria int [not null]
+  sk_escolaridade int [not null]
+  sk_perfil int [not null]
+  nr_zona smallint [note: 'dimensão degenerada']
+  qt_aptos int
+  qt_comparecimento int
+  qt_abstencao int
+  qt_comparec_facultativo int
+  qt_abst_facultativo int
+  voto_facultativo boolean
+  tem_2o_turno boolean
+  inconsistente boolean
+  perfil_implausivel boolean
+  ano smallint [note: 'coluna de partição, redundante com dim_tempo']
+  Note: 'Particionada por ano. A taxa é sempre Σ qt_abstencao / Σ qt_aptos dentro de um turno.'
+}
+
+Table agg_uf_eleicao_turno {
+  ano smallint
+  nr_turno tinyint
+  tipo_eleicao string
+  sg_uf string
+  nm_regiao string
+  exterior boolean
+  qt_aptos bigint
+  qt_comparecimento bigint
+  qt_abstencao bigint
+  taxa_abstencao double
+}
+
+Table agg_municipio_eleicao_turno {
+  ano smallint
+  nr_turno tinyint
+  tipo_eleicao string
+  sg_uf string
+  cd_municipio_tse string
+  cd_municipio_ibge string
+  nm_municipio string
+  nm_regiao string
+  exterior boolean
+  populacao int
+  fonte_populacao string
+  pib_per_capita double
+  qt_aptos bigint
+  qt_comparecimento bigint
+  qt_abstencao bigint
+  taxa_abstencao double
+  abstencoes_por_100k_hab double
+  outlier_iqr boolean
+}
+
+Table agg_perfil_eleicao {
+  ano smallint
+  nr_turno tinyint
+  tipo_eleicao string
+  faixa_etaria_agrupada string
+  grupo_idade string
+  ds_grau_escolaridade string
+  ds_genero string
+  exterior boolean
+  qt_aptos bigint
+  qt_comparecimento bigint
+  qt_abstencao bigint
+  taxa_abstencao double
+}
+
+Ref: fato_comparecimento.sk_tempo > dim_tempo.sk_tempo
+Ref: fato_comparecimento.sk_local > dim_local.sk_local
+Ref: fato_comparecimento.sk_faixa_etaria > dim_faixa_etaria.sk_faixa_etaria
+Ref: fato_comparecimento.sk_escolaridade > dim_escolaridade.sk_escolaridade
+Ref: fato_comparecimento.sk_perfil > dim_perfil_demografico.sk_perfil
+Ref: ibge_municipio_ano.sk_local > dim_local.sk_local
