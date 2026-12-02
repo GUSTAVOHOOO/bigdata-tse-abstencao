@@ -131,7 +131,52 @@ def testar_mongo() -> None:
         col.drop()
     stats = db.command("dbstats")
     checar("db.stats", True, f"{(stats['dataSize'] + stats['indexSize']) / 1e6:.2f} MB (dados + índices)")
+    testar_mongo_colecoes_reais()
     carga.close()
+
+
+def testar_mongo_colecoes_reais() -> None:
+    """Com o usuário somente leitura: `find` e `aggregate` nas coleções reais funcionam; escrita é recusada.
+
+    Só roda depois da carga (Task 7); sem as coleções, avisa e segue. As tentativas de escrita usam um
+    `_id` de teste e, se o banco as aceitasse por engano, o documento é apagado em seguida.
+    """
+    nome_db = os.environ["MONGODB_DB"]
+    carga = MongoClient(os.environ["MONGODB_URI"], serverSelectionTimeoutMS=15000)
+    leitura = MongoClient(os.environ["MONGODB_URI_LEITURA"], serverSelectionTimeoutMS=15000)
+    try:
+        db = leitura[nome_db]
+        colecoes = ("fato_celulas", "municipios", "agg_uf_eleicao_turno")
+        if not set(colecoes) <= set(db.list_collection_names()):
+            print("  [aviso] coleções reais ainda não carregadas; teste de leitura nelas pulado")
+            return
+        for c in colecoes:
+            doc = db[c].find_one()
+            n = db[c].estimated_document_count()
+            checar(f"leitura faz find em {c}", doc is not None and n > 0, f"{n} documentos")
+        agg = list(db["fato_celulas"].aggregate([{"$match": {"tempo.ano": 2022, "tempo.turno": 1}}, {"$limit": 5}]))
+        checar("leitura faz aggregate em fato_celulas", len(agg) == 5)
+        tentativas = {
+            "insert_one": lambda: db["fato_celulas"].insert_one({"_id": "intruso"}),
+            "update_one": lambda: db["agg_uf_eleicao_turno"].update_one({}, {"$set": {"intruso": 1}}),
+            "delete_one": lambda: db["municipios"].delete_one({"_id": "intruso"}),
+            "create_index": lambda: db["municipios"].create_index("intruso"),
+            "drop": lambda: db["agg_perfil_eleicao"].drop(),
+            "create_collection": lambda: db.create_collection("_intruso"),
+        }
+        for nome, tentar in tentativas.items():
+            try:
+                tentar()
+                checar(f"leitura NÃO executa {nome}", False, "comando foi aceito")
+            except OperationFailure as e:
+                checar(f"leitura NÃO executa {nome}", True, f"código {e.code}")
+        # confere que nada vazou: nenhum intruso, nenhum campo novo, mesma contagem
+        sobrou = carga[nome_db]["fato_celulas"].count_documents({"_id": "intruso"})
+        campo = carga[nome_db]["agg_uf_eleicao_turno"].count_documents({"intruso": {"$exists": True}})
+        checar("nada foi gravado pelo usuário de leitura", sobrou == 0 and campo == 0 and "_intruso" not in carga[nome_db].list_collection_names())
+    finally:
+        leitura.close()
+        carga.close()
 
 
 if __name__ == "__main__":

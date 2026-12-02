@@ -1,0 +1,2258 @@
+{
+  "consulta": "C7",
+  "filtros": {
+    "anos": [
+      2022
+    ],
+    "turno": 1
+  },
+  "explainVersion": "2",
+  "stages": [
+    {
+      "$cursor": {
+        "queryPlanner": {
+          "namespace": "dw_abstencao.fato_celulas",
+          "parsedQuery": {
+            "$and": [
+              {
+                "local.exterior": {
+                  "$eq": false
+                }
+              },
+              {
+                "tempo.ano": {
+                  "$eq": 2022
+                }
+              },
+              {
+                "tempo.turno": {
+                  "$eq": 1
+                }
+              },
+              {
+                "local.cod_ibge": {
+                  "$not": {
+                    "$eq": null
+                  }
+                }
+              },
+              {
+                "local.cod_tse": {
+                  "$not": {
+                    "$eq": null
+                  }
+                }
+              }
+            ]
+          },
+          "indexFilterSet": false,
+          "queryHash": "41E7332F",
+          "planCacheShapeHash": "41E7332F",
+          "planCacheKey": "06415CE3",
+          "optimizationTimeMillis": 2,
+          "maxIndexedOrSolutionsReached": false,
+          "maxIndexedAndSolutionsReached": false,
+          "maxScansToExplodeReached": false,
+          "prunedSimilarIndexes": false,
+          "winningPlan": {
+            "isCached": false,
+            "queryPlan": {
+              "stage": "GROUP",
+              "planNodeId": 4,
+              "inputStage": {
+                "stage": "FETCH",
+                "planNodeId": 2,
+                "filter": {
+                  "$and": [
+                    {
+                      "local.cod_ibge": {
+                        "$not": {
+                          "$eq": null
+                        }
+                      }
+                    },
+                    {
+                      "local.cod_tse": {
+                        "$not": {
+                          "$eq": null
+                        }
+                      }
+                    },
+                    {
+                      "local.exterior": {
+                        "$eq": false
+                      }
+                    }
+                  ]
+                },
+                "inputStage": {
+                  "stage": "IXSCAN",
+                  "planNodeId": 1,
+                  "keyPattern": {
+                    "tempo.ano": 1,
+                    "tempo.turno": 1
+                  },
+                  "indexName": "tempo.ano_1_tempo.turno_1",
+                  "isMultiKey": false,
+                  "multiKeyPaths": {
+                    "tempo.ano": [],
+                    "tempo.turno": []
+                  },
+                  "isUnique": false,
+                  "isSparse": false,
+                  "isPartial": false,
+                  "indexVersion": 2,
+                  "direction": "forward",
+                  "indexBounds": {
+                    "tempo.ano": [
+                      "[2022, 2022]"
+                    ],
+                    "tempo.turno": [
+                      "[1, 1]"
+                    ]
+                  }
+                }
+              }
+            },
+            "slotBasedPlan": {
+              "slots": "$$RESULT=s23 env: { s5 = {\"tempo.ano\" : 1, \"tempo.turno\" : 1} }",
+              "stages": "[4] project [s23 = newObj(\"_id\", s20, \"qt_aptos\", s21, \"qt_abstencao\", s22)] \n[4] project [s20 = newObj(\"ano\", s11, \"nr_turno\", s12, \"cod_ibge\", s15), s21 = doubleDoubleSumFinalize(s18), s22 = doubleDoubleSumFinalize(s19)] \n[4] group [s11, s12, s15] [s18 = aggDoubleDoubleSum(s13), s19 = aggDoubleDoubleSum(s14)] spillSlots[s16, s17] mergingExprs[aggMergeDoubleDoubleSums(s16), aggMergeDoubleDoubleSums(s17)] \n[4] project [s11 = traverseP(s10, lambda(l20.0) { getField(move(l20.0), \"ano\") }, 1), s12 = traverseP(s10, lambda(l21.0) { getField(move(l21.0), \"turno\") }, 1), s13 = traverseP(s9, lambda(l22.0) { getField(move(l22.0), \"aptos\") }, 1), s14 = traverseP(s9, lambda(l23.0) { getField(move(l23.0), \"abstencao\") }, 1), s15 = traverseP(s8, lambda(l24.0) { getField(move(l24.0), \"cod_ibge\") }, 1)] \n[2] filter {(!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l9.0) { \n        if (isObject(l9.0) ?: false) \n        then traverseF(getField(move(l9.0), \"cod_ibge\"), lambda(l10.0) { ((\n            if (typeMatch(l10.0, 1024) ?: true) \n            then null \n            else move(l10.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && (!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l11.0) { \n        if (isObject(l11.0) ?: false) \n        then traverseF(getField(move(l11.0), \"cod_tse\"), lambda(l12.0) { ((\n            if (typeMatch(l12.0, 1024) ?: true) \n            then null \n            else move(l12.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && traverseF(s8, lambda(l13.0) { traverseF(getField(move(l13.0), \"exterior\"), lambda(l14.0) { ((move(l14.0) == false) ?: false) }, false) }, false)))} \n[2] nlj inner [] [s1, s2, s3, s4, s5] \n    left \n        [1] ixseek KS(2C0FCC2B020104) KS(2C0FCC2B02FE04) s4 s1 s2 s3 [] @\"4a8e6f2e-c573-4195-a62b-58e05fb94023\" @\"tempo.ano_1_tempo.turno_1\" true \n    right \n        [2] limit 1ll \n        [2] seek s1 s6 s7 s2 s3 s4 s5 none none [s8 = local, s9 = qt, s10 = tempo] @\"4a8e6f2e-c573-4195-a62b-58e05fb94023\" true false \n"
+            }
+          },
+          "rejectedPlans": [
+            {
+              "isCached": false,
+              "stage": "PROJECTION_DEFAULT",
+              "transformBy": {
+                "local.cod_ibge": 1,
+                "qt.abstencao": 1,
+                "qt.aptos": 1,
+                "tempo.ano": 1,
+                "tempo.turno": 1,
+                "_id": 0
+              },
+              "inputStage": {
+                "stage": "FETCH",
+                "filter": {
+                  "$and": [
+                    {
+                      "local.cod_ibge": {
+                        "$not": {
+                          "$eq": null
+                        }
+                      }
+                    },
+                    {
+                      "local.cod_tse": {
+                        "$not": {
+                          "$eq": null
+                        }
+                      }
+                    },
+                    {
+                      "local.exterior": {
+                        "$eq": false
+                      }
+                    },
+                    {
+                      "tempo.turno": {
+                        "$eq": 1
+                      }
+                    }
+                  ]
+                },
+                "inputStage": {
+                  "stage": "IXSCAN",
+                  "keyPattern": {
+                    "tempo.ano": 1,
+                    "perfil.faixa": 1
+                  },
+                  "indexName": "tempo.ano_1_perfil.faixa_1",
+                  "isMultiKey": false,
+                  "multiKeyPaths": {
+                    "tempo.ano": [],
+                    "perfil.faixa": []
+                  },
+                  "isUnique": false,
+                  "isSparse": false,
+                  "isPartial": false,
+                  "indexVersion": 2,
+                  "direction": "forward",
+                  "indexBounds": {
+                    "tempo.ano": [
+                      "[2022, 2022]"
+                    ],
+                    "perfil.faixa": [
+                      "[MinKey, MaxKey]"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "isCached": false,
+              "stage": "PROJECTION_DEFAULT",
+              "transformBy": {
+                "local.cod_ibge": 1,
+                "qt.abstencao": 1,
+                "qt.aptos": 1,
+                "tempo.ano": 1,
+                "tempo.turno": 1,
+                "_id": 0
+              },
+              "inputStage": {
+                "stage": "FETCH",
+                "filter": {
+                  "$and": [
+                    {
+                      "local.cod_ibge": {
+                        "$not": {
+                          "$eq": null
+                        }
+                      }
+                    },
+                    {
+                      "local.cod_tse": {
+                        "$not": {
+                          "$eq": null
+                        }
+                      }
+                    },
+                    {
+                      "local.exterior": {
+                        "$eq": false
+                      }
+                    },
+                    {
+                      "tempo.turno": {
+                        "$eq": 1
+                      }
+                    }
+                  ]
+                },
+                "inputStage": {
+                  "stage": "IXSCAN",
+                  "keyPattern": {
+                    "tempo.ano": 1,
+                    "local.uf": 1
+                  },
+                  "indexName": "tempo.ano_1_local.uf_1",
+                  "isMultiKey": false,
+                  "multiKeyPaths": {
+                    "tempo.ano": [],
+                    "local.uf": []
+                  },
+                  "isUnique": false,
+                  "isSparse": false,
+                  "isPartial": false,
+                  "indexVersion": 2,
+                  "direction": "forward",
+                  "indexBounds": {
+                    "tempo.ano": [
+                      "[2022, 2022]"
+                    ],
+                    "local.uf": [
+                      "[MinKey, MaxKey]"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "executionStats": {
+          "executionSuccess": true,
+          "nReturned": 5566,
+          "executionTimeMillis": 1413,
+          "totalKeysExamined": 65450,
+          "totalDocsExamined": 65450,
+          "executionStages": {
+            "stage": "project",
+            "planNodeId": 4,
+            "nReturned": 5566,
+            "executionTimeMillisEstimate": 201,
+            "opens": 1,
+            "closes": 1,
+            "saveState": 26,
+            "restoreState": 26,
+            "isEOF": 1,
+            "projections": {
+              "23": "newObj(\"_id\", s20, \"qt_aptos\", s21, \"qt_abstencao\", s22) "
+            },
+            "inputStage": {
+              "stage": "project",
+              "planNodeId": 4,
+              "nReturned": 5566,
+              "executionTimeMillisEstimate": 199,
+              "opens": 1,
+              "closes": 1,
+              "saveState": 26,
+              "restoreState": 26,
+              "isEOF": 1,
+              "projections": {
+                "20": "newObj(\"ano\", s11, \"nr_turno\", s12, \"cod_ibge\", s15) ",
+                "21": "doubleDoubleSumFinalize(s18) ",
+                "22": "doubleDoubleSumFinalize(s19) "
+              },
+              "inputStage": {
+                "stage": "group",
+                "planNodeId": 4,
+                "nReturned": 5566,
+                "executionTimeMillisEstimate": 199,
+                "opens": 1,
+                "closes": 1,
+                "saveState": 26,
+                "restoreState": 26,
+                "isEOF": 1,
+                "groupBySlots": [
+                  11,
+                  12,
+                  15
+                ],
+                "expressions": {
+                  "18": "aggDoubleDoubleSum(s13) ",
+                  "19": "aggDoubleDoubleSum(s14) ",
+                  "initExprs": {
+                    "18": null,
+                    "19": null
+                  }
+                },
+                "mergingExprs": {
+                  "16": "aggMergeDoubleDoubleSums(s16) ",
+                  "17": "aggMergeDoubleDoubleSums(s17) "
+                },
+                "usedDisk": false,
+                "spills": 0,
+                "spilledBytes": 0,
+                "spilledRecords": 0,
+                "spilledDataStorageSize": 0,
+                "inputStage": {
+                  "stage": "project",
+                  "planNodeId": 4,
+                  "nReturned": 64859,
+                  "executionTimeMillisEstimate": 183,
+                  "opens": 1,
+                  "closes": 1,
+                  "saveState": 26,
+                  "restoreState": 26,
+                  "isEOF": 1,
+                  "projections": {
+                    "11": "traverseP(s10, lambda(l20.0) { getField(move(l20.0), \"ano\") }, 1) ",
+                    "12": "traverseP(s10, lambda(l21.0) { getField(move(l21.0), \"turno\") }, 1) ",
+                    "13": "traverseP(s9, lambda(l22.0) { getField(move(l22.0), \"aptos\") }, 1) ",
+                    "14": "traverseP(s9, lambda(l23.0) { getField(move(l23.0), \"abstencao\") }, 1) ",
+                    "15": "traverseP(s8, lambda(l24.0) { getField(move(l24.0), \"cod_ibge\") }, 1) "
+                  },
+                  "inputStage": {
+                    "stage": "filter",
+                    "planNodeId": 2,
+                    "nReturned": 64859,
+                    "executionTimeMillisEstimate": 157,
+                    "opens": 1,
+                    "closes": 1,
+                    "saveState": 26,
+                    "restoreState": 26,
+                    "isEOF": 1,
+                    "numTested": 65450,
+                    "filter": "(!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l9.0) { \n        if (isObject(l9.0) ?: false) \n        then traverseF(getField(move(l9.0), \"cod_ibge\"), lambda(l10.0) { ((\n            if (typeMatch(l10.0, 1024) ?: true) \n            then null \n            else move(l10.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && (!(\n    if (typeMatch(s8, 24) ?: false) \n    then traverseF(s8, lambda(l11.0) { \n        if (isObject(l11.0) ?: false) \n        then traverseF(getField(move(l11.0), \"cod_tse\"), lambda(l12.0) { ((\n            if (typeMatch(l12.0, 1024) ?: true) \n            then null \n            else move(l12.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && traverseF(s8, lambda(l13.0) { traverseF(getField(move(l13.0), \"exterior\"), lambda(l14.0) { ((move(l14.0) == false) ?: false) }, false) }, false))) ",
+                    "inputStage": {
+                      "stage": "nlj",
+                      "planNodeId": 2,
+                      "nReturned": 65450,
+                      "executionTimeMillisEstimate": 99,
+                      "opens": 1,
+                      "closes": 1,
+                      "saveState": 26,
+                      "restoreState": 26,
+                      "isEOF": 1,
+                      "totalDocsExamined": 65450,
+                      "totalKeysExamined": 65450,
+                      "collectionScans": 0,
+                      "collectionSeeks": 65450,
+                      "indexScans": 0,
+                      "indexSeeks": 1,
+                      "indexesUsed": [
+                        "tempo.ano_1_tempo.turno_1"
+                      ],
+                      "innerOpens": 65450,
+                      "innerCloses": 1,
+                      "outerProjects": [],
+                      "outerCorrelated": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                      ],
+                      "outerStage": {
+                        "stage": "ixseek",
+                        "planNodeId": 1,
+                        "nReturned": 65450,
+                        "executionTimeMillisEstimate": 27,
+                        "opens": 1,
+                        "closes": 1,
+                        "saveState": 26,
+                        "restoreState": 26,
+                        "isEOF": 1,
+                        "indexName": "tempo.ano_1_tempo.turno_1",
+                        "keysExamined": 65450,
+                        "seeks": 1,
+                        "numReads": 65451,
+                        "indexKeySlot": 4,
+                        "recordIdSlot": 1,
+                        "snapshotIdSlot": 2,
+                        "indexIdentSlot": 3,
+                        "outputSlots": [],
+                        "indexKeysToInclude": "00000000000000000000000000000000",
+                        "seekKeyLow": "KS(2C0FCC2B020104) ",
+                        "seekKeyHigh": "KS(2C0FCC2B02FE04) "
+                      },
+                      "innerStage": {
+                        "stage": "limit",
+                        "planNodeId": 2,
+                        "nReturned": 65450,
+                        "executionTimeMillisEstimate": 61,
+                        "opens": 65450,
+                        "closes": 1,
+                        "saveState": 26,
+                        "restoreState": 26,
+                        "isEOF": 1,
+                        "limit": 1,
+                        "inputStage": {
+                          "stage": "seek",
+                          "planNodeId": 2,
+                          "nReturned": 65450,
+                          "executionTimeMillisEstimate": 61,
+                          "opens": 65450,
+                          "closes": 1,
+                          "saveState": 26,
+                          "restoreState": 26,
+                          "isEOF": 0,
+                          "numReads": 65450,
+                          "recordSlot": 6,
+                          "recordIdSlot": 7,
+                          "seekRecordIdSlot": 1,
+                          "snapshotIdSlot": 2,
+                          "indexIdentSlot": 3,
+                          "indexKeySlot": 4,
+                          "indexKeyPatternSlot": 5,
+                          "scanFieldNames": [
+                            "local",
+                            "qt",
+                            "tempo"
+                          ],
+                          "scanFieldSlots": [
+                            8,
+                            9,
+                            10
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "nReturned": 5566,
+      "executionTimeMillisEstimate": 204
+    },
+    {
+      "$lookup": {
+        "from": "municipios",
+        "as": "m",
+        "localField": "_id.cod_ibge",
+        "foreignField": "_id",
+        "let": {
+          "ano": "$_id.ano"
+        },
+        "pipeline": [
+          {
+            "$project": {
+              "_id": 0,
+              "sk_local": 1,
+              "ibge": {
+                "$filter": {
+                  "input": "$ibge",
+                  "as": "i",
+                  "cond": {
+                    "$eq": [
+                      "$$i.ano",
+                      "$$ano"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "unwinding": {
+          "preserveNullAndEmptyArrays": false
+        }
+      },
+      "totalDocsExamined": 5569,
+      "totalKeysExamined": 5569,
+      "collectionScans": 0,
+      "indexesUsed": [
+        "_id_"
+      ],
+      "nReturned": 5566,
+      "executionTimeMillisEstimate": 1144
+    },
+    {
+      "$unwind": {
+        "path": "$m.ibge"
+      },
+      "nReturned": 5566,
+      "executionTimeMillisEstimate": 1144
+    },
+    {
+      "$project": {
+        "qt_aptos": true,
+        "qt_abstencao": true,
+        "ano": "$_id.ano",
+        "nr_turno": "$_id.nr_turno",
+        "sk_local": "$m.sk_local",
+        "ibge_ano": "$m.ibge",
+        "_id": false
+      },
+      "nReturned": 5566,
+      "executionTimeMillisEstimate": 1144
+    },
+    {
+      "$facet": {
+        "populacao": [
+          {
+            "$internalFacetTeeConsumer": {},
+            "nReturned": 5566,
+            "executionTimeMillisEstimate": 1144
+          },
+          {
+            "$match": {
+              "$and": [
+                {
+                  "ibge_ano.populacao": {
+                    "$_internalExprGt": 0
+                  }
+                },
+                {
+                  "$expr": {
+                    "$gt": [
+                      "$ibge_ano.populacao",
+                      {
+                        "$const": 0
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "nReturned": 5566,
+            "executionTimeMillisEstimate": 1152
+          },
+          {
+            "$project": {
+              "_id": true,
+              "ano": true,
+              "sk_local": true,
+              "linha": {
+                "nr_turno": "$nr_turno",
+                "qt_aptos": "$qt_aptos",
+                "qt_abstencao": "$qt_abstencao"
+              }
+            },
+            "nReturned": 5566,
+            "executionTimeMillisEstimate": 1157
+          },
+          {
+            "$unionWith": {
+              "coll": "municipios",
+              "pipeline": [
+                {
+                  "$cursor": {
+                    "queryPlanner": {
+                      "namespace": "6b0f4244fb3946136e51195f_dw_abstencao.municipios",
+                      "parsedQuery": {},
+                      "indexFilterSet": false,
+                      "queryHash": "A20CA0AA",
+                      "planCacheShapeHash": "A20CA0AA",
+                      "planCacheKey": "147FB102",
+                      "optimizationTimeMillis": 2,
+                      "maxIndexedOrSolutionsReached": false,
+                      "maxIndexedAndSolutionsReached": false,
+                      "maxScansToExplodeReached": false,
+                      "prunedSimilarIndexes": false,
+                      "winningPlan": {
+                        "isCached": false,
+                        "stage": "PROJECTION_SIMPLE",
+                        "transformBy": {
+                          "ibge": 1,
+                          "sk_local": 1,
+                          "_id": 0
+                        },
+                        "inputStage": {
+                          "stage": "COLLSCAN",
+                          "direction": "forward"
+                        }
+                      },
+                      "rejectedPlans": []
+                    },
+                    "executionStats": {
+                      "executionSuccess": true,
+                      "nReturned": 5571,
+                      "executionTimeMillis": 1502,
+                      "totalKeysExamined": 0,
+                      "totalDocsExamined": 5571,
+                      "executionStages": {
+                        "isCached": false,
+                        "stage": "PROJECTION_SIMPLE",
+                        "nReturned": 5571,
+                        "executionTimeMillisEstimate": 6,
+                        "works": 5572,
+                        "advanced": 5571,
+                        "needTime": 0,
+                        "needYield": 0,
+                        "saveState": 9,
+                        "restoreState": 9,
+                        "isEOF": 1,
+                        "transformBy": {
+                          "ibge": 1,
+                          "sk_local": 1,
+                          "_id": 0
+                        },
+                        "inputStage": {
+                          "stage": "COLLSCAN",
+                          "nReturned": 5571,
+                          "executionTimeMillisEstimate": 6,
+                          "works": 5572,
+                          "advanced": 5571,
+                          "needTime": 0,
+                          "needYield": 0,
+                          "saveState": 9,
+                          "restoreState": 9,
+                          "isEOF": 1,
+                          "direction": "forward",
+                          "docsExamined": 5571
+                        }
+                      }
+                    }
+                  },
+                  "nReturned": 5571,
+                  "executionTimeMillisEstimate": 17
+                },
+                {
+                  "$unwind": {
+                    "path": "$ibge"
+                  },
+                  "nReturned": 38983,
+                  "executionTimeMillisEstimate": 18
+                },
+                {
+                  "$match": {
+                    "$and": [
+                      {
+                        "ibge.ano": {
+                          "$eq": 2022
+                        }
+                      },
+                      {
+                        "ibge.populacao": {
+                          "$_internalExprGt": 0
+                        }
+                      },
+                      {
+                        "$expr": {
+                          "$gt": [
+                            "$ibge.populacao",
+                            {
+                              "$const": 0
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 51
+                },
+                {
+                  "$project": {
+                    "sk_local": true,
+                    "ano": "$ibge.ano",
+                    "chave": "$ibge.populacao",
+                    "_id": false
+                  },
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 52
+                },
+                {
+                  "$sort": {
+                    "sortKey": {
+                      "ano": 1,
+                      "chave": 1,
+                      "sk_local": 1
+                    }
+                  },
+                  "totalDataSizeSortedBytesEstimate": 2077610,
+                  "usedDisk": false,
+                  "spills": 0,
+                  "spilledDataStorageSize": 0,
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 52
+                },
+                {
+                  "$_internalSetWindowFields": {
+                    "partitionBy": "$ano",
+                    "sortBy": {
+                      "chave": 1,
+                      "sk_local": 1
+                    },
+                    "output": {
+                      "posicao": {
+                        "$sum": {
+                          "$const": 1
+                        },
+                        "window": {
+                          "documents": [
+                            "unbounded",
+                            "current"
+                          ]
+                        }
+                      },
+                      "n_municipios": {
+                        "$sum": {
+                          "$const": 1
+                        },
+                        "window": {
+                          "documents": [
+                            "unbounded",
+                            "unbounded"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "maxFunctionMemoryUsageBytes": {
+                    "posicao": 128,
+                    "n_municipios": 128
+                  },
+                  "maxTotalMemoryUsageBytes": 1543162,
+                  "usedDisk": false,
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 76
+                },
+                {
+                  "$project": {
+                    "_id": true,
+                    "ano": true,
+                    "sk_local": true,
+                    "quintil": {
+                      "$convert": {
+                        "input": {
+                          "$cond": [
+                            {
+                              "$lte": [
+                                "$posicao",
+                                {
+                                  "$multiply": [
+                                    {
+                                      "$mod": [
+                                        "$n_municipios",
+                                        {
+                                          "$const": 5
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "$add": [
+                                        {
+                                          "$floor": [
+                                            {
+                                              "$divide": [
+                                                "$n_municipios",
+                                                {
+                                                  "$const": 5
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$const": 1
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "$ceil": [
+                                {
+                                  "$divide": [
+                                    "$posicao",
+                                    {
+                                      "$add": [
+                                        {
+                                          "$floor": [
+                                            {
+                                              "$divide": [
+                                                "$n_municipios",
+                                                {
+                                                  "$const": 5
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$const": 1
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "$add": [
+                                {
+                                  "$mod": [
+                                    "$n_municipios",
+                                    {
+                                      "$const": 5
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$ceil": [
+                                    {
+                                      "$divide": [
+                                        {
+                                          "$subtract": [
+                                            "$posicao",
+                                            {
+                                              "$multiply": [
+                                                {
+                                                  "$mod": [
+                                                    "$n_municipios",
+                                                    {
+                                                      "$const": 5
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "$add": [
+                                                    {
+                                                      "$floor": [
+                                                        {
+                                                          "$divide": [
+                                                            "$n_municipios",
+                                                            {
+                                                              "$const": 5
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "$const": 1
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$floor": [
+                                            {
+                                              "$divide": [
+                                                "$n_municipios",
+                                                {
+                                                  "$const": 5
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "to": {
+                          "$const": "int"
+                        }
+                      }
+                    }
+                  },
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 84
+                }
+              ]
+            },
+            "nReturned": 11136,
+            "executionTimeMillisEstimate": 1241
+          },
+          {
+            "$group": {
+              "_id": {
+                "ano": "$ano",
+                "sk_local": "$sk_local"
+              },
+              "quintil": {
+                "$max": "$quintil"
+              },
+              "linhas": {
+                "$push": "$linha"
+              }
+            },
+            "maxAccumulatorMemoryUsageBytes": {
+              "quintil": 401040,
+              "linhas": 2566214
+            },
+            "totalOutputDataSizeBytes": 5295514,
+            "usedDisk": false,
+            "spills": 0,
+            "spilledDataStorageSize": 0,
+            "numBytesSpilledEstimate": 0,
+            "spilledRecords": 0,
+            "nReturned": 5570,
+            "executionTimeMillisEstimate": 1266
+          },
+          {
+            "$unwind": {
+              "path": "$linhas"
+            },
+            "nReturned": 5566,
+            "executionTimeMillisEstimate": 1269
+          },
+          {
+            "$group": {
+              "_id": {
+                "ano": "$_id.ano",
+                "nr_turno": "$linhas.nr_turno",
+                "quintil": "$quintil"
+              },
+              "municipios": {
+                "$sum": {
+                  "$const": 1
+                }
+              },
+              "qt_aptos": {
+                "$sum": "$linhas.qt_aptos"
+              },
+              "qt_abstencao": {
+                "$sum": "$linhas.qt_abstencao"
+              }
+            },
+            "maxAccumulatorMemoryUsageBytes": {
+              "municipios": 640,
+              "qt_aptos": 640,
+              "qt_abstencao": 640
+            },
+            "totalOutputDataSizeBytes": 2930,
+            "usedDisk": false,
+            "spills": 0,
+            "spilledDataStorageSize": 0,
+            "numBytesSpilledEstimate": 0,
+            "spilledRecords": 0,
+            "nReturned": 5,
+            "executionTimeMillisEstimate": 1273
+          },
+          {
+            "$addFields": {
+              "criterio": {
+                "$const": "populacao"
+              }
+            },
+            "nReturned": 5,
+            "executionTimeMillisEstimate": 1273
+          }
+        ],
+        "pib_per_capita": [
+          {
+            "$internalFacetTeeConsumer": {},
+            "nReturned": 5566,
+            "executionTimeMillisEstimate": 10
+          },
+          {
+            "$match": {
+              "$and": [
+                {
+                  "ibge_ano.pib_per_capita": {
+                    "$_internalExprGt": null
+                  }
+                },
+                {
+                  "$expr": {
+                    "$gt": [
+                      "$ibge_ano.pib_per_capita",
+                      {
+                        "$const": null
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "nReturned": 5566,
+            "executionTimeMillisEstimate": 20
+          },
+          {
+            "$project": {
+              "_id": true,
+              "ano": true,
+              "sk_local": true,
+              "linha": {
+                "nr_turno": "$nr_turno",
+                "qt_aptos": "$qt_aptos",
+                "qt_abstencao": "$qt_abstencao"
+              }
+            },
+            "nReturned": 5566,
+            "executionTimeMillisEstimate": 20
+          },
+          {
+            "$unionWith": {
+              "coll": "municipios",
+              "pipeline": [
+                {
+                  "$cursor": {
+                    "queryPlanner": {
+                      "namespace": "6b0f4244fb3946136e51195f_dw_abstencao.municipios",
+                      "parsedQuery": {},
+                      "indexFilterSet": false,
+                      "queryHash": "A20CA0AA",
+                      "planCacheShapeHash": "A20CA0AA",
+                      "planCacheKey": "147FB102",
+                      "optimizationTimeMillis": 2,
+                      "maxIndexedOrSolutionsReached": false,
+                      "maxIndexedAndSolutionsReached": false,
+                      "maxScansToExplodeReached": false,
+                      "prunedSimilarIndexes": false,
+                      "winningPlan": {
+                        "isCached": false,
+                        "stage": "PROJECTION_SIMPLE",
+                        "transformBy": {
+                          "ibge": 1,
+                          "sk_local": 1,
+                          "_id": 0
+                        },
+                        "inputStage": {
+                          "stage": "COLLSCAN",
+                          "direction": "forward"
+                        }
+                      },
+                      "rejectedPlans": []
+                    },
+                    "executionStats": {
+                      "executionSuccess": true,
+                      "nReturned": 5571,
+                      "executionTimeMillis": 1590,
+                      "totalKeysExamined": 0,
+                      "totalDocsExamined": 5571,
+                      "executionStages": {
+                        "isCached": false,
+                        "stage": "PROJECTION_SIMPLE",
+                        "nReturned": 5571,
+                        "executionTimeMillisEstimate": 4,
+                        "works": 5572,
+                        "advanced": 5571,
+                        "needTime": 0,
+                        "needYield": 0,
+                        "saveState": 9,
+                        "restoreState": 9,
+                        "isEOF": 1,
+                        "transformBy": {
+                          "ibge": 1,
+                          "sk_local": 1,
+                          "_id": 0
+                        },
+                        "inputStage": {
+                          "stage": "COLLSCAN",
+                          "nReturned": 5571,
+                          "executionTimeMillisEstimate": 4,
+                          "works": 5572,
+                          "advanced": 5571,
+                          "needTime": 0,
+                          "needYield": 0,
+                          "saveState": 9,
+                          "restoreState": 9,
+                          "isEOF": 1,
+                          "direction": "forward",
+                          "docsExamined": 5571
+                        }
+                      }
+                    }
+                  },
+                  "nReturned": 5571,
+                  "executionTimeMillisEstimate": 18
+                },
+                {
+                  "$unwind": {
+                    "path": "$ibge"
+                  },
+                  "nReturned": 38983,
+                  "executionTimeMillisEstimate": 22
+                },
+                {
+                  "$match": {
+                    "$and": [
+                      {
+                        "ibge.ano": {
+                          "$eq": 2022
+                        }
+                      },
+                      {
+                        "ibge.pib_per_capita": {
+                          "$_internalExprGt": null
+                        }
+                      },
+                      {
+                        "$expr": {
+                          "$gt": [
+                            "$ibge.pib_per_capita",
+                            {
+                              "$const": null
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 51
+                },
+                {
+                  "$project": {
+                    "sk_local": true,
+                    "ano": "$ibge.ano",
+                    "chave": "$ibge.pib_per_capita",
+                    "_id": false
+                  },
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 55
+                },
+                {
+                  "$sort": {
+                    "sortKey": {
+                      "ano": 1,
+                      "chave": 1,
+                      "sk_local": 1
+                    }
+                  },
+                  "totalDataSizeSortedBytesEstimate": 2077610,
+                  "usedDisk": false,
+                  "spills": 0,
+                  "spilledDataStorageSize": 0,
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 56
+                },
+                {
+                  "$_internalSetWindowFields": {
+                    "partitionBy": "$ano",
+                    "sortBy": {
+                      "chave": 1,
+                      "sk_local": 1
+                    },
+                    "output": {
+                      "posicao": {
+                        "$sum": {
+                          "$const": 1
+                        },
+                        "window": {
+                          "documents": [
+                            "unbounded",
+                            "current"
+                          ]
+                        }
+                      },
+                      "n_municipios": {
+                        "$sum": {
+                          "$const": 1
+                        },
+                        "window": {
+                          "documents": [
+                            "unbounded",
+                            "unbounded"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "maxFunctionMemoryUsageBytes": {
+                    "posicao": 128,
+                    "n_municipios": 128
+                  },
+                  "maxTotalMemoryUsageBytes": 1543162,
+                  "usedDisk": false,
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 67
+                },
+                {
+                  "$project": {
+                    "_id": true,
+                    "ano": true,
+                    "sk_local": true,
+                    "quintil": {
+                      "$convert": {
+                        "input": {
+                          "$cond": [
+                            {
+                              "$lte": [
+                                "$posicao",
+                                {
+                                  "$multiply": [
+                                    {
+                                      "$mod": [
+                                        "$n_municipios",
+                                        {
+                                          "$const": 5
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "$add": [
+                                        {
+                                          "$floor": [
+                                            {
+                                              "$divide": [
+                                                "$n_municipios",
+                                                {
+                                                  "$const": 5
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$const": 1
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "$ceil": [
+                                {
+                                  "$divide": [
+                                    "$posicao",
+                                    {
+                                      "$add": [
+                                        {
+                                          "$floor": [
+                                            {
+                                              "$divide": [
+                                                "$n_municipios",
+                                                {
+                                                  "$const": 5
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$const": 1
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "$add": [
+                                {
+                                  "$mod": [
+                                    "$n_municipios",
+                                    {
+                                      "$const": 5
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$ceil": [
+                                    {
+                                      "$divide": [
+                                        {
+                                          "$subtract": [
+                                            "$posicao",
+                                            {
+                                              "$multiply": [
+                                                {
+                                                  "$mod": [
+                                                    "$n_municipios",
+                                                    {
+                                                      "$const": 5
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "$add": [
+                                                    {
+                                                      "$floor": [
+                                                        {
+                                                          "$divide": [
+                                                            "$n_municipios",
+                                                            {
+                                                              "$const": 5
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "$const": 1
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$floor": [
+                                            {
+                                              "$divide": [
+                                                "$n_municipios",
+                                                {
+                                                  "$const": 5
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "to": {
+                          "$const": "int"
+                        }
+                      }
+                    }
+                  },
+                  "nReturned": 5570,
+                  "executionTimeMillisEstimate": 78
+                }
+              ]
+            },
+            "nReturned": 11136,
+            "executionTimeMillisEstimate": 105
+          },
+          {
+            "$group": {
+              "_id": {
+                "ano": "$ano",
+                "sk_local": "$sk_local"
+              },
+              "quintil": {
+                "$max": "$quintil"
+              },
+              "linhas": {
+                "$push": "$linha"
+              }
+            },
+            "maxAccumulatorMemoryUsageBytes": {
+              "quintil": 401040,
+              "linhas": 2566214
+            },
+            "totalOutputDataSizeBytes": 5295514,
+            "usedDisk": false,
+            "spills": 0,
+            "spilledDataStorageSize": 0,
+            "numBytesSpilledEstimate": 0,
+            "spilledRecords": 0,
+            "nReturned": 5570,
+            "executionTimeMillisEstimate": 127
+          },
+          {
+            "$unwind": {
+              "path": "$linhas"
+            },
+            "nReturned": 5566,
+            "executionTimeMillisEstimate": 127
+          },
+          {
+            "$group": {
+              "_id": {
+                "ano": "$_id.ano",
+                "nr_turno": "$linhas.nr_turno",
+                "quintil": "$quintil"
+              },
+              "municipios": {
+                "$sum": {
+                  "$const": 1
+                }
+              },
+              "qt_aptos": {
+                "$sum": "$linhas.qt_aptos"
+              },
+              "qt_abstencao": {
+                "$sum": "$linhas.qt_abstencao"
+              }
+            },
+            "maxAccumulatorMemoryUsageBytes": {
+              "municipios": 640,
+              "qt_aptos": 640,
+              "qt_abstencao": 640
+            },
+            "totalOutputDataSizeBytes": 2930,
+            "usedDisk": false,
+            "spills": 0,
+            "spilledDataStorageSize": 0,
+            "numBytesSpilledEstimate": 0,
+            "spilledRecords": 0,
+            "nReturned": 5,
+            "executionTimeMillisEstimate": 136
+          },
+          {
+            "$addFields": {
+              "criterio": {
+                "$const": "pib_per_capita"
+              }
+            },
+            "nReturned": 5,
+            "executionTimeMillisEstimate": 136
+          }
+        ]
+      },
+      "nReturned": 1,
+      "executionTimeMillisEstimate": 1409
+    },
+    {
+      "$project": {
+        "_id": true,
+        "linhas": {
+          "$concatArrays": [
+            "$populacao",
+            "$pib_per_capita"
+          ]
+        }
+      },
+      "nReturned": 1,
+      "executionTimeMillisEstimate": 1409
+    },
+    {
+      "$unwind": {
+        "path": "$linhas"
+      },
+      "nReturned": 10,
+      "executionTimeMillisEstimate": 1409
+    },
+    {
+      "$replaceRoot": {
+        "newRoot": "$linhas"
+      },
+      "nReturned": 10,
+      "executionTimeMillisEstimate": 1409
+    },
+    {
+      "$project": {
+        "criterio": true,
+        "municipios": true,
+        "qt_aptos": true,
+        "qt_abstencao": true,
+        "ano": "$_id.ano",
+        "nr_turno": "$_id.nr_turno",
+        "quintil": "$_id.quintil",
+        "taxa_abstencao": {
+          "$cond": [
+            {
+              "$gt": [
+                "$qt_aptos",
+                {
+                  "$const": 0
+                }
+              ]
+            },
+            {
+              "$divide": [
+                {
+                  "$multiply": [
+                    {
+                      "$cond": [
+                        {
+                          "$lt": [
+                            {
+                              "$divide": [
+                                "$qt_abstencao",
+                                "$qt_aptos"
+                              ]
+                            },
+                            {
+                              "$const": 0
+                            }
+                          ]
+                        },
+                        {
+                          "$const": -1
+                        },
+                        {
+                          "$const": 1
+                        }
+                      ]
+                    },
+                    {
+                      "$floor": [
+                        {
+                          "$add": [
+                            {
+                              "$multiply": [
+                                {
+                                  "$abs": [
+                                    {
+                                      "$divide": [
+                                        "$qt_abstencao",
+                                        "$qt_aptos"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$const": 1000000
+                                }
+                              ]
+                            },
+                            {
+                              "$const": 0.5
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "$const": 1000000
+                }
+              ]
+            },
+            {
+              "$const": null
+            }
+          ]
+        },
+        "_id": false
+      },
+      "nReturned": 10,
+      "executionTimeMillisEstimate": 1409
+    },
+    {
+      "$sort": {
+        "sortKey": {
+          "criterio": 1,
+          "ano": 1,
+          "nr_turno": 1,
+          "quintil": 1
+        }
+      },
+      "totalDataSizeSortedBytesEstimate": 7790,
+      "usedDisk": false,
+      "spills": 0,
+      "spilledDataStorageSize": 0,
+      "nReturned": 10,
+      "executionTimeMillisEstimate": 1409
+    }
+  ],
+  "queryShapeHash": "83D75615329CD77D95BED6E2AFBA8319657BC24C706622072F339999D77F26CC",
+  "serverParameters": {
+    "internalQueryFacetBufferSizeBytes": 104857600,
+    "internalQueryFacetMaxOutputDocSizeBytes": 104857600,
+    "internalLookupStageIntermediateDocumentMaxSizeBytes": 16793600,
+    "internalDocumentSourceGroupMaxMemoryBytes": 104857600,
+    "internalQueryMaxBlockingSortMemoryUsageBytes": 33554432,
+    "internalQueryProhibitBlockingMergeOnMongoS": 0,
+    "internalQueryMaxAddToSetBytes": 104857600,
+    "internalDocumentSourceSetWindowFieldsMaxMemoryBytes": 104857600,
+    "internalQueryFrameworkControl": "trySbeRestricted",
+    "internalQueryPlannerIgnoreIndexWithCollationForRegex": 1
+  },
+  "command": {
+    "aggregate": "fato_celulas",
+    "pipeline": [
+      {
+        "$match": {
+          "tempo.ano": {
+            "$in": [
+              2022
+            ]
+          },
+          "tempo.turno": 1,
+          "local.exterior": false,
+          "local.cod_tse": {
+            "$ne": null
+          },
+          "local.cod_ibge": {
+            "$ne": null
+          }
+        }
+      },
+      {
+        "$group": {
+          "_id": {
+            "ano": "$tempo.ano",
+            "nr_turno": "$tempo.turno",
+            "cod_ibge": "$local.cod_ibge"
+          },
+          "qt_aptos": {
+            "$sum": "$qt.aptos"
+          },
+          "qt_abstencao": {
+            "$sum": "$qt.abstencao"
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "municipios",
+          "localField": "_id.cod_ibge",
+          "foreignField": "_id",
+          "let": {
+            "ano": "$_id.ano"
+          },
+          "pipeline": [
+            {
+              "$project": {
+                "_id": 0,
+                "sk_local": 1,
+                "ibge": {
+                  "$filter": {
+                    "input": "$ibge",
+                    "as": "i",
+                    "cond": {
+                      "$eq": [
+                        "$$i.ano",
+                        "$$ano"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "as": "m"
+        }
+      },
+      {
+        "$unwind": "$m"
+      },
+      {
+        "$unwind": "$m.ibge"
+      },
+      {
+        "$project": {
+          "_id": 0,
+          "ano": "$_id.ano",
+          "nr_turno": "$_id.nr_turno",
+          "sk_local": "$m.sk_local",
+          "ibge_ano": "$m.ibge",
+          "qt_aptos": 1,
+          "qt_abstencao": 1
+        }
+      },
+      {
+        "$facet": {
+          "populacao": [
+            {
+              "$match": {
+                "$expr": {
+                  "$gt": [
+                    "$ibge_ano.populacao",
+                    0
+                  ]
+                }
+              }
+            },
+            {
+              "$project": {
+                "ano": 1,
+                "sk_local": 1,
+                "linha": {
+                  "nr_turno": "$nr_turno",
+                  "qt_aptos": "$qt_aptos",
+                  "qt_abstencao": "$qt_abstencao"
+                }
+              }
+            },
+            {
+              "$unionWith": {
+                "coll": "municipios",
+                "pipeline": [
+                  {
+                    "$unwind": "$ibge"
+                  },
+                  {
+                    "$match": {
+                      "ibge.ano": {
+                        "$in": [
+                          2022
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "$match": {
+                      "$expr": {
+                        "$gt": [
+                          "$ibge.populacao",
+                          0
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "$project": {
+                      "_id": 0,
+                      "ano": "$ibge.ano",
+                      "sk_local": 1,
+                      "chave": "$ibge.populacao"
+                    }
+                  },
+                  {
+                    "$setWindowFields": {
+                      "partitionBy": "$ano",
+                      "sortBy": {
+                        "chave": 1,
+                        "sk_local": 1
+                      },
+                      "output": {
+                        "posicao": {
+                          "$sum": 1,
+                          "window": {
+                            "documents": [
+                              "unbounded",
+                              "current"
+                            ]
+                          }
+                        },
+                        "n_municipios": {
+                          "$sum": 1,
+                          "window": {
+                            "documents": [
+                              "unbounded",
+                              "unbounded"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "$project": {
+                      "ano": 1,
+                      "sk_local": 1,
+                      "quintil": {
+                        "$toInt": {
+                          "$cond": [
+                            {
+                              "$lte": [
+                                "$posicao",
+                                {
+                                  "$multiply": [
+                                    {
+                                      "$mod": [
+                                        "$n_municipios",
+                                        5
+                                      ]
+                                    },
+                                    {
+                                      "$add": [
+                                        {
+                                          "$floor": {
+                                            "$divide": [
+                                              "$n_municipios",
+                                              5
+                                            ]
+                                          }
+                                        },
+                                        1
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "$ceil": {
+                                "$divide": [
+                                  "$posicao",
+                                  {
+                                    "$add": [
+                                      {
+                                        "$floor": {
+                                          "$divide": [
+                                            "$n_municipios",
+                                            5
+                                          ]
+                                        }
+                                      },
+                                      1
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$add": [
+                                {
+                                  "$mod": [
+                                    "$n_municipios",
+                                    5
+                                  ]
+                                },
+                                {
+                                  "$ceil": {
+                                    "$divide": [
+                                      {
+                                        "$subtract": [
+                                          "$posicao",
+                                          {
+                                            "$multiply": [
+                                              {
+                                                "$mod": [
+                                                  "$n_municipios",
+                                                  5
+                                                ]
+                                              },
+                                              {
+                                                "$add": [
+                                                  {
+                                                    "$floor": {
+                                                      "$divide": [
+                                                        "$n_municipios",
+                                                        5
+                                                      ]
+                                                    }
+                                                  },
+                                                  1
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$floor": {
+                                          "$divide": [
+                                            "$n_municipios",
+                                            5
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "$group": {
+                "_id": {
+                  "ano": "$ano",
+                  "sk_local": "$sk_local"
+                },
+                "quintil": {
+                  "$max": "$quintil"
+                },
+                "linhas": {
+                  "$push": "$linha"
+                }
+              }
+            },
+            {
+              "$unwind": "$linhas"
+            },
+            {
+              "$group": {
+                "_id": {
+                  "ano": "$_id.ano",
+                  "nr_turno": "$linhas.nr_turno",
+                  "quintil": "$quintil"
+                },
+                "municipios": {
+                  "$sum": 1
+                },
+                "qt_aptos": {
+                  "$sum": "$linhas.qt_aptos"
+                },
+                "qt_abstencao": {
+                  "$sum": "$linhas.qt_abstencao"
+                }
+              }
+            },
+            {
+              "$addFields": {
+                "criterio": {
+                  "$literal": "populacao"
+                }
+              }
+            }
+          ],
+          "pib_per_capita": [
+            {
+              "$match": {
+                "$expr": {
+                  "$gt": [
+                    "$ibge_ano.pib_per_capita",
+                    null
+                  ]
+                }
+              }
+            },
+            {
+              "$project": {
+                "ano": 1,
+                "sk_local": 1,
+                "linha": {
+                  "nr_turno": "$nr_turno",
+                  "qt_aptos": "$qt_aptos",
+                  "qt_abstencao": "$qt_abstencao"
+                }
+              }
+            },
+            {
+              "$unionWith": {
+                "coll": "municipios",
+                "pipeline": [
+                  {
+                    "$unwind": "$ibge"
+                  },
+                  {
+                    "$match": {
+                      "ibge.ano": {
+                        "$in": [
+                          2022
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "$match": {
+                      "$expr": {
+                        "$gt": [
+                          "$ibge.pib_per_capita",
+                          null
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "$project": {
+                      "_id": 0,
+                      "ano": "$ibge.ano",
+                      "sk_local": 1,
+                      "chave": "$ibge.pib_per_capita"
+                    }
+                  },
+                  {
+                    "$setWindowFields": {
+                      "partitionBy": "$ano",
+                      "sortBy": {
+                        "chave": 1,
+                        "sk_local": 1
+                      },
+                      "output": {
+                        "posicao": {
+                          "$sum": 1,
+                          "window": {
+                            "documents": [
+                              "unbounded",
+                              "current"
+                            ]
+                          }
+                        },
+                        "n_municipios": {
+                          "$sum": 1,
+                          "window": {
+                            "documents": [
+                              "unbounded",
+                              "unbounded"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "$project": {
+                      "ano": 1,
+                      "sk_local": 1,
+                      "quintil": {
+                        "$toInt": {
+                          "$cond": [
+                            {
+                              "$lte": [
+                                "$posicao",
+                                {
+                                  "$multiply": [
+                                    {
+                                      "$mod": [
+                                        "$n_municipios",
+                                        5
+                                      ]
+                                    },
+                                    {
+                                      "$add": [
+                                        {
+                                          "$floor": {
+                                            "$divide": [
+                                              "$n_municipios",
+                                              5
+                                            ]
+                                          }
+                                        },
+                                        1
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "$ceil": {
+                                "$divide": [
+                                  "$posicao",
+                                  {
+                                    "$add": [
+                                      {
+                                        "$floor": {
+                                          "$divide": [
+                                            "$n_municipios",
+                                            5
+                                          ]
+                                        }
+                                      },
+                                      1
+                                    ]
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$add": [
+                                {
+                                  "$mod": [
+                                    "$n_municipios",
+                                    5
+                                  ]
+                                },
+                                {
+                                  "$ceil": {
+                                    "$divide": [
+                                      {
+                                        "$subtract": [
+                                          "$posicao",
+                                          {
+                                            "$multiply": [
+                                              {
+                                                "$mod": [
+                                                  "$n_municipios",
+                                                  5
+                                                ]
+                                              },
+                                              {
+                                                "$add": [
+                                                  {
+                                                    "$floor": {
+                                                      "$divide": [
+                                                        "$n_municipios",
+                                                        5
+                                                      ]
+                                                    }
+                                                  },
+                                                  1
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$floor": {
+                                          "$divide": [
+                                            "$n_municipios",
+                                            5
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "$group": {
+                "_id": {
+                  "ano": "$ano",
+                  "sk_local": "$sk_local"
+                },
+                "quintil": {
+                  "$max": "$quintil"
+                },
+                "linhas": {
+                  "$push": "$linha"
+                }
+              }
+            },
+            {
+              "$unwind": "$linhas"
+            },
+            {
+              "$group": {
+                "_id": {
+                  "ano": "$_id.ano",
+                  "nr_turno": "$linhas.nr_turno",
+                  "quintil": "$quintil"
+                },
+                "municipios": {
+                  "$sum": 1
+                },
+                "qt_aptos": {
+                  "$sum": "$linhas.qt_aptos"
+                },
+                "qt_abstencao": {
+                  "$sum": "$linhas.qt_abstencao"
+                }
+              }
+            },
+            {
+              "$addFields": {
+                "criterio": {
+                  "$literal": "pib_per_capita"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "$project": {
+          "linhas": {
+            "$concatArrays": [
+              "$populacao",
+              "$pib_per_capita"
+            ]
+          }
+        }
+      },
+      {
+        "$unwind": "$linhas"
+      },
+      {
+        "$replaceRoot": {
+          "newRoot": "$linhas"
+        }
+      },
+      {
+        "$project": {
+          "_id": 0,
+          "criterio": 1,
+          "ano": "$_id.ano",
+          "nr_turno": "$_id.nr_turno",
+          "quintil": "$_id.quintil",
+          "municipios": 1,
+          "qt_aptos": 1,
+          "qt_abstencao": 1,
+          "taxa_abstencao": {
+            "$cond": [
+              {
+                "$gt": [
+                  "$qt_aptos",
+                  0
+                ]
+              },
+              {
+                "$divide": [
+                  {
+                    "$multiply": [
+                      {
+                        "$cond": [
+                          {
+                            "$lt": [
+                              {
+                                "$divide": [
+                                  "$qt_abstencao",
+                                  "$qt_aptos"
+                                ]
+                              },
+                              0
+                            ]
+                          },
+                          -1,
+                          1
+                        ]
+                      },
+                      {
+                        "$floor": {
+                          "$add": [
+                            {
+                              "$multiply": [
+                                {
+                                  "$abs": {
+                                    "$divide": [
+                                      "$qt_abstencao",
+                                      "$qt_aptos"
+                                    ]
+                                  }
+                                },
+                                1000000
+                              ]
+                            },
+                            0.5
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  1000000
+                ]
+              },
+              null
+            ]
+          }
+        }
+      },
+      {
+        "$sort": {
+          "criterio": 1,
+          "ano": 1,
+          "nr_turno": 1,
+          "quintil": 1
+        }
+      }
+    ],
+    "cursor": {},
+    "allowDiskUse": true,
+    "$db": "dw_abstencao"
+  },
+  "ok": 1.0
+}

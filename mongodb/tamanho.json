@@ -1,0 +1,90 @@
+{
+  "fracao": 0.015,
+  "dbStats": {
+    "collections": 5,
+    "views": 0,
+    "objects": 717307,
+    "avgObjSize": 564.527861849947,
+    "dataSize": 404939787,
+    "storageSize": 73654272,
+    "indexes": 12,
+    "indexSize": 33550336
+  },
+  "storageSize_mais_indexSize_mb": 107.2,
+  "limite_mb": 400,
+  "dentro_da_meta": true,
+  "dataSize_mais_indexSize_mb": 438.49,
+  "cota_m0_mb": 512,
+  "dentro_da_cota_m0": true,
+  "colecoes": {
+    "fato_celulas": {
+      "documentos": 651387,
+      "size": 374954566,
+      "avgObjSize": 575,
+      "storageSize": 56852480,
+      "totalIndexSize": 30232576,
+      "indexSizes": {
+        "_id_": 19386368,
+        "tempo.ano_1_local.uf_1": 4108288,
+        "tempo.ano_1_perfil.faixa_1": 3588096,
+        "tempo.ano_1_tempo.turno_1": 3149824
+      }
+    },
+    "municipios": {
+      "documentos": 5571,
+      "size": 5540458,
+      "avgObjSize": 994,
+      "storageSize": 2772992,
+      "totalIndexSize": 327680,
+      "indexSizes": {
+        "_id_": 286720,
+        "uf_1": 40960
+      }
+    },
+    "agg_uf_eleicao_turno": {
+      "documentos": 355,
+      "size": 70339,
+      "avgObjSize": 198,
+      "storageSize": 69632,
+      "totalIndexSize": 65536,
+      "indexSizes": {
+        "_id_": 45056,
+        "ano_1_nr_turno_1_sg_uf_1": 20480
+      }
+    },
+    "agg_municipio_eleicao_turno": {
+      "documentos": 56949,
+      "size": 23482471,
+      "avgObjSize": 412,
+      "storageSize": 13545472,
+      "totalIndexSize": 2744320,
+      "indexSizes": {
+        "_id_": 2183168,
+        "ano_1_nr_turno_1_sg_uf_1": 561152
+      }
+    },
+    "agg_perfil_eleicao": {
+      "documentos": 3045,
+      "size": 891953,
+      "avgObjSize": 292,
+      "storageSize": 413696,
+      "totalIndexSize": 180224,
+      "indexSizes": {
+        "_id_": 139264,
+        "ano_1_nr_turno_1_faixa_etaria_agrupada_1": 40960
+      }
+    }
+  },
+  "segundos": {
+    "fato_celulas": 641.6,
+    "municipios": 9.6,
+    "agg_uf_eleicao_turno": 2.0,
+    "agg_municipio_eleicao_turno": 55.1,
+    "agg_perfil_eleicao": 4.1,
+    "indices:fato_celulas": 5.7,
+    "indices:municipios": 0.1,
+    "indices:agg_uf_eleicao_turno": 0.1,
+    "indices:agg_municipio_eleicao_turno": 0.2,
+    "indices:agg_perfil_eleicao": 0.1
+  }
+}

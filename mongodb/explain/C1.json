@@ -1,0 +1,662 @@
+{
+  "consulta": "C1",
+  "filtros": {
+    "anos": [
+      2022
+    ],
+    "turno": 1
+  },
+  "explainVersion": "2",
+  "stages": [
+    {
+      "$cursor": {
+        "queryPlanner": {
+          "namespace": "dw_abstencao.fato_celulas",
+          "parsedQuery": {
+            "$and": [
+              {
+                "local.exterior": {
+                  "$eq": false
+                }
+              },
+              {
+                "tempo.ano": {
+                  "$eq": 2022
+                }
+              },
+              {
+                "tempo.turno": {
+                  "$eq": 1
+                }
+              },
+              {
+                "local.cod_tse": {
+                  "$not": {
+                    "$eq": null
+                  }
+                }
+              }
+            ]
+          },
+          "indexFilterSet": false,
+          "queryHash": "181E9F46",
+          "planCacheShapeHash": "181E9F46",
+          "planCacheKey": "033B26D4",
+          "optimizationTimeMillis": 2,
+          "maxIndexedOrSolutionsReached": false,
+          "maxIndexedAndSolutionsReached": false,
+          "maxScansToExplodeReached": false,
+          "prunedSimilarIndexes": false,
+          "winningPlan": {
+            "isCached": false,
+            "queryPlan": {
+              "stage": "GROUP",
+              "planNodeId": 4,
+              "inputStage": {
+                "stage": "FETCH",
+                "planNodeId": 2,
+                "filter": {
+                  "$and": [
+                    {
+                      "local.cod_tse": {
+                        "$not": {
+                          "$eq": null
+                        }
+                      }
+                    },
+                    {
+                      "local.exterior": {
+                        "$eq": false
+                      }
+                    }
+                  ]
+                },
+                "inputStage": {
+                  "stage": "IXSCAN",
+                  "planNodeId": 1,
+                  "keyPattern": {
+                    "tempo.ano": 1,
+                    "tempo.turno": 1
+                  },
+                  "indexName": "tempo.ano_1_tempo.turno_1",
+                  "isMultiKey": false,
+                  "multiKeyPaths": {
+                    "tempo.ano": [],
+                    "tempo.turno": []
+                  },
+                  "isUnique": false,
+                  "isSparse": false,
+                  "isPartial": false,
+                  "indexVersion": 2,
+                  "direction": "forward",
+                  "indexBounds": {
+                    "tempo.ano": [
+                      "[2022, 2022]"
+                    ],
+                    "tempo.turno": [
+                      "[1, 1]"
+                    ]
+                  }
+                }
+              }
+            },
+            "slotBasedPlan": {
+              "slots": "$$RESULT=s23 env: { s5 = {\"tempo.ano\" : 1, \"tempo.turno\" : 1} }",
+              "stages": "[4] project [s23 = newObj(\"_id\", s20, \"qt_aptos\", s21, \"qt_abstencao\", s22)] \n[4] project [s20 = newObj(\"ano\", s11, \"nr_turno\", s12, \"tipo_eleicao\", s15), s21 = doubleDoubleSumFinalize(s18), s22 = doubleDoubleSumFinalize(s19)] \n[4] group [s11, s12, s15] [s18 = aggDoubleDoubleSum(s13), s19 = aggDoubleDoubleSum(s14)] spillSlots[s16, s17] mergingExprs[aggMergeDoubleDoubleSums(s16), aggMergeDoubleDoubleSums(s17)] \n[4] project [s11 = traverseP(s9, lambda(l15.0) { getField(move(l15.0), \"ano\") }, 1), s12 = traverseP(s9, lambda(l16.0) { getField(move(l16.0), \"turno\") }, 1), s13 = traverseP(s8, lambda(l17.0) { getField(move(l17.0), \"aptos\") }, 1), s14 = traverseP(s8, lambda(l18.0) { getField(move(l18.0), \"abstencao\") }, 1), s15 = traverseP(s9, lambda(l19.0) { getField(move(l19.0), \"tipo\") }, 1)] \n[2] filter {(!(\n    if (typeMatch(s10, 24) ?: false) \n    then traverseF(s10, lambda(l6.0) { \n        if (isObject(l6.0) ?: false) \n        then traverseF(getField(move(l6.0), \"cod_tse\"), lambda(l7.0) { ((\n            if (typeMatch(l7.0, 1024) ?: true) \n            then null \n            else move(l7.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && traverseF(s10, lambda(l8.0) { traverseF(getField(move(l8.0), \"exterior\"), lambda(l9.0) { ((move(l9.0) == false) ?: false) }, false) }, false))} \n[2] nlj inner [] [s1, s2, s3, s4, s5] \n    left \n        [1] ixseek KS(2C0FCC2B020104) KS(2C0FCC2B02FE04) s4 s1 s2 s3 [] @\"4a8e6f2e-c573-4195-a62b-58e05fb94023\" @\"tempo.ano_1_tempo.turno_1\" true \n    right \n        [2] limit 1ll \n        [2] seek s1 s6 s7 s2 s3 s4 s5 none none [s8 = qt, s9 = tempo, s10 = local] @\"4a8e6f2e-c573-4195-a62b-58e05fb94023\" true false \n"
+            }
+          },
+          "rejectedPlans": [
+            {
+              "isCached": false,
+              "stage": "PROJECTION_DEFAULT",
+              "transformBy": {
+                "qt.abstencao": 1,
+                "qt.aptos": 1,
+                "tempo.ano": 1,
+                "tempo.tipo": 1,
+                "tempo.turno": 1,
+                "_id": 0
+              },
+              "inputStage": {
+                "stage": "FETCH",
+                "filter": {
+                  "$and": [
+                    {
+                      "local.cod_tse": {
+                        "$not": {
+                          "$eq": null
+                        }
+                      }
+                    },
+                    {
+                      "local.exterior": {
+                        "$eq": false
+                      }
+                    },
+                    {
+                      "tempo.turno": {
+                        "$eq": 1
+                      }
+                    }
+                  ]
+                },
+                "inputStage": {
+                  "stage": "IXSCAN",
+                  "keyPattern": {
+                    "tempo.ano": 1,
+                    "perfil.faixa": 1
+                  },
+                  "indexName": "tempo.ano_1_perfil.faixa_1",
+                  "isMultiKey": false,
+                  "multiKeyPaths": {
+                    "tempo.ano": [],
+                    "perfil.faixa": []
+                  },
+                  "isUnique": false,
+                  "isSparse": false,
+                  "isPartial": false,
+                  "indexVersion": 2,
+                  "direction": "forward",
+                  "indexBounds": {
+                    "tempo.ano": [
+                      "[2022, 2022]"
+                    ],
+                    "perfil.faixa": [
+                      "[MinKey, MaxKey]"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "isCached": false,
+              "stage": "PROJECTION_DEFAULT",
+              "transformBy": {
+                "qt.abstencao": 1,
+                "qt.aptos": 1,
+                "tempo.ano": 1,
+                "tempo.tipo": 1,
+                "tempo.turno": 1,
+                "_id": 0
+              },
+              "inputStage": {
+                "stage": "FETCH",
+                "filter": {
+                  "$and": [
+                    {
+                      "local.cod_tse": {
+                        "$not": {
+                          "$eq": null
+                        }
+                      }
+                    },
+                    {
+                      "local.exterior": {
+                        "$eq": false
+                      }
+                    },
+                    {
+                      "tempo.turno": {
+                        "$eq": 1
+                      }
+                    }
+                  ]
+                },
+                "inputStage": {
+                  "stage": "IXSCAN",
+                  "keyPattern": {
+                    "tempo.ano": 1,
+                    "local.uf": 1
+                  },
+                  "indexName": "tempo.ano_1_local.uf_1",
+                  "isMultiKey": false,
+                  "multiKeyPaths": {
+                    "tempo.ano": [],
+                    "local.uf": []
+                  },
+                  "isUnique": false,
+                  "isSparse": false,
+                  "isPartial": false,
+                  "indexVersion": 2,
+                  "direction": "forward",
+                  "indexBounds": {
+                    "tempo.ano": [
+                      "[2022, 2022]"
+                    ],
+                    "local.uf": [
+                      "[MinKey, MaxKey]"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "executionStats": {
+          "executionSuccess": true,
+          "nReturned": 1,
+          "executionTimeMillis": 185,
+          "totalKeysExamined": 65450,
+          "totalDocsExamined": 65450,
+          "executionStages": {
+            "stage": "project",
+            "planNodeId": 4,
+            "nReturned": 1,
+            "executionTimeMillisEstimate": 183,
+            "opens": 1,
+            "closes": 1,
+            "saveState": 12,
+            "restoreState": 12,
+            "isEOF": 1,
+            "projections": {
+              "23": "newObj(\"_id\", s20, \"qt_aptos\", s21, \"qt_abstencao\", s22) "
+            },
+            "inputStage": {
+              "stage": "project",
+              "planNodeId": 4,
+              "nReturned": 1,
+              "executionTimeMillisEstimate": 183,
+              "opens": 1,
+              "closes": 1,
+              "saveState": 12,
+              "restoreState": 12,
+              "isEOF": 1,
+              "projections": {
+                "20": "newObj(\"ano\", s11, \"nr_turno\", s12, \"tipo_eleicao\", s15) ",
+                "21": "doubleDoubleSumFinalize(s18) ",
+                "22": "doubleDoubleSumFinalize(s19) "
+              },
+              "inputStage": {
+                "stage": "group",
+                "planNodeId": 4,
+                "nReturned": 1,
+                "executionTimeMillisEstimate": 183,
+                "opens": 1,
+                "closes": 1,
+                "saveState": 12,
+                "restoreState": 12,
+                "isEOF": 1,
+                "groupBySlots": [
+                  11,
+                  12,
+                  15
+                ],
+                "expressions": {
+                  "18": "aggDoubleDoubleSum(s13) ",
+                  "19": "aggDoubleDoubleSum(s14) ",
+                  "initExprs": {
+                    "18": null,
+                    "19": null
+                  }
+                },
+                "mergingExprs": {
+                  "16": "aggMergeDoubleDoubleSums(s16) ",
+                  "17": "aggMergeDoubleDoubleSums(s17) "
+                },
+                "usedDisk": false,
+                "spills": 0,
+                "spilledBytes": 0,
+                "spilledRecords": 0,
+                "spilledDataStorageSize": 0,
+                "inputStage": {
+                  "stage": "project",
+                  "planNodeId": 4,
+                  "nReturned": 64859,
+                  "executionTimeMillisEstimate": 176,
+                  "opens": 1,
+                  "closes": 1,
+                  "saveState": 12,
+                  "restoreState": 12,
+                  "isEOF": 1,
+                  "projections": {
+                    "11": "traverseP(s9, lambda(l15.0) { getField(move(l15.0), \"ano\") }, 1) ",
+                    "12": "traverseP(s9, lambda(l16.0) { getField(move(l16.0), \"turno\") }, 1) ",
+                    "13": "traverseP(s8, lambda(l17.0) { getField(move(l17.0), \"aptos\") }, 1) ",
+                    "14": "traverseP(s8, lambda(l18.0) { getField(move(l18.0), \"abstencao\") }, 1) ",
+                    "15": "traverseP(s9, lambda(l19.0) { getField(move(l19.0), \"tipo\") }, 1) "
+                  },
+                  "inputStage": {
+                    "stage": "filter",
+                    "planNodeId": 2,
+                    "nReturned": 64859,
+                    "executionTimeMillisEstimate": 164,
+                    "opens": 1,
+                    "closes": 1,
+                    "saveState": 12,
+                    "restoreState": 12,
+                    "isEOF": 1,
+                    "numTested": 65450,
+                    "filter": "(!(\n    if (typeMatch(s10, 24) ?: false) \n    then traverseF(s10, lambda(l6.0) { \n        if (isObject(l6.0) ?: false) \n        then traverseF(getField(move(l6.0), \"cod_tse\"), lambda(l7.0) { ((\n            if (typeMatch(l7.0, 1024) ?: true) \n            then null \n            else move(l7.0) \n        == null) ?: false) }, false) \n        else false \n    }, false) \n    else !((isArray(s6) ?: false)) \n) && traverseF(s10, lambda(l8.0) { traverseF(getField(move(l8.0), \"exterior\"), lambda(l9.0) { ((move(l9.0) == false) ?: false) }, false) }, false)) ",
+                    "inputStage": {
+                      "stage": "nlj",
+                      "planNodeId": 2,
+                      "nReturned": 65450,
+                      "executionTimeMillisEstimate": 121,
+                      "opens": 1,
+                      "closes": 1,
+                      "saveState": 12,
+                      "restoreState": 12,
+                      "isEOF": 1,
+                      "totalDocsExamined": 65450,
+                      "totalKeysExamined": 65450,
+                      "collectionScans": 0,
+                      "collectionSeeks": 65450,
+                      "indexScans": 0,
+                      "indexSeeks": 1,
+                      "indexesUsed": [
+                        "tempo.ano_1_tempo.turno_1"
+                      ],
+                      "innerOpens": 65450,
+                      "innerCloses": 1,
+                      "outerProjects": [],
+                      "outerCorrelated": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                      ],
+                      "outerStage": {
+                        "stage": "ixseek",
+                        "planNodeId": 1,
+                        "nReturned": 65450,
+                        "executionTimeMillisEstimate": 15,
+                        "opens": 1,
+                        "closes": 1,
+                        "saveState": 12,
+                        "restoreState": 12,
+                        "isEOF": 1,
+                        "indexName": "tempo.ano_1_tempo.turno_1",
+                        "keysExamined": 65450,
+                        "seeks": 1,
+                        "numReads": 65451,
+                        "indexKeySlot": 4,
+                        "recordIdSlot": 1,
+                        "snapshotIdSlot": 2,
+                        "indexIdentSlot": 3,
+                        "outputSlots": [],
+                        "indexKeysToInclude": "00000000000000000000000000000000",
+                        "seekKeyLow": "KS(2C0FCC2B020104) ",
+                        "seekKeyHigh": "KS(2C0FCC2B02FE04) "
+                      },
+                      "innerStage": {
+                        "stage": "limit",
+                        "planNodeId": 2,
+                        "nReturned": 65450,
+                        "executionTimeMillisEstimate": 91,
+                        "opens": 65450,
+                        "closes": 1,
+                        "saveState": 12,
+                        "restoreState": 12,
+                        "isEOF": 1,
+                        "limit": 1,
+                        "inputStage": {
+                          "stage": "seek",
+                          "planNodeId": 2,
+                          "nReturned": 65450,
+                          "executionTimeMillisEstimate": 88,
+                          "opens": 65450,
+                          "closes": 1,
+                          "saveState": 12,
+                          "restoreState": 12,
+                          "isEOF": 0,
+                          "numReads": 65450,
+                          "recordSlot": 6,
+                          "recordIdSlot": 7,
+                          "seekRecordIdSlot": 1,
+                          "snapshotIdSlot": 2,
+                          "indexIdentSlot": 3,
+                          "indexKeySlot": 4,
+                          "indexKeyPatternSlot": 5,
+                          "scanFieldNames": [
+                            "qt",
+                            "tempo",
+                            "local"
+                          ],
+                          "scanFieldSlots": [
+                            8,
+                            9,
+                            10
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "nReturned": 1,
+      "executionTimeMillisEstimate": 183
+    },
+    {
+      "$project": {
+        "qt_aptos": true,
+        "qt_abstencao": true,
+        "ano": "$_id.ano",
+        "nr_turno": "$_id.nr_turno",
+        "tipo_eleicao": "$_id.tipo_eleicao",
+        "taxa_abstencao": {
+          "$cond": [
+            {
+              "$gt": [
+                "$qt_aptos",
+                {
+                  "$const": 0
+                }
+              ]
+            },
+            {
+              "$divide": [
+                {
+                  "$multiply": [
+                    {
+                      "$cond": [
+                        {
+                          "$lt": [
+                            {
+                              "$divide": [
+                                "$qt_abstencao",
+                                "$qt_aptos"
+                              ]
+                            },
+                            {
+                              "$const": 0
+                            }
+                          ]
+                        },
+                        {
+                          "$const": -1
+                        },
+                        {
+                          "$const": 1
+                        }
+                      ]
+                    },
+                    {
+                      "$floor": [
+                        {
+                          "$add": [
+                            {
+                              "$multiply": [
+                                {
+                                  "$abs": [
+                                    {
+                                      "$divide": [
+                                        "$qt_abstencao",
+                                        "$qt_aptos"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$const": 1000000
+                                }
+                              ]
+                            },
+                            {
+                              "$const": 0.5
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "$const": 1000000
+                }
+              ]
+            },
+            {
+              "$const": null
+            }
+          ]
+        },
+        "_id": false
+      },
+      "nReturned": 1,
+      "executionTimeMillisEstimate": 183
+    },
+    {
+      "$sort": {
+        "sortKey": {
+          "ano": 1,
+          "nr_turno": 1
+        }
+      },
+      "totalDataSizeSortedBytesEstimate": 709,
+      "usedDisk": false,
+      "spills": 0,
+      "spilledDataStorageSize": 0,
+      "nReturned": 1,
+      "executionTimeMillisEstimate": 183
+    }
+  ],
+  "queryShapeHash": "ACD31F454BCC17355D70A07BE28FEA47138D599071E445E7B7CBF2798ADBE479",
+  "serverParameters": {
+    "internalQueryFacetBufferSizeBytes": 104857600,
+    "internalQueryFacetMaxOutputDocSizeBytes": 104857600,
+    "internalLookupStageIntermediateDocumentMaxSizeBytes": 16793600,
+    "internalDocumentSourceGroupMaxMemoryBytes": 104857600,
+    "internalQueryMaxBlockingSortMemoryUsageBytes": 33554432,
+    "internalQueryProhibitBlockingMergeOnMongoS": 0,
+    "internalQueryMaxAddToSetBytes": 104857600,
+    "internalDocumentSourceSetWindowFieldsMaxMemoryBytes": 104857600,
+    "internalQueryFrameworkControl": "trySbeRestricted",
+    "internalQueryPlannerIgnoreIndexWithCollationForRegex": 1
+  },
+  "command": {
+    "aggregate": "fato_celulas",
+    "pipeline": [
+      {
+        "$match": {
+          "tempo.ano": {
+            "$in": [
+              2022
+            ]
+          },
+          "tempo.turno": 1,
+          "local.exterior": false,
+          "local.cod_tse": {
+            "$ne": null
+          }
+        }
+      },
+      {
+        "$group": {
+          "_id": {
+            "ano": "$tempo.ano",
+            "nr_turno": "$tempo.turno",
+            "tipo_eleicao": "$tempo.tipo"
+          },
+          "qt_aptos": {
+            "$sum": "$qt.aptos"
+          },
+          "qt_abstencao": {
+            "$sum": "$qt.abstencao"
+          }
+        }
+      },
+      {
+        "$project": {
+          "_id": 0,
+          "ano": "$_id.ano",
+          "nr_turno": "$_id.nr_turno",
+          "tipo_eleicao": "$_id.tipo_eleicao",
+          "qt_aptos": 1,
+          "qt_abstencao": 1,
+          "taxa_abstencao": {
+            "$cond": [
+              {
+                "$gt": [
+                  "$qt_aptos",
+                  0
+                ]
+              },
+              {
+                "$divide": [
+                  {
+                    "$multiply": [
+                      {
+                        "$cond": [
+                          {
+                            "$lt": [
+                              {
+                                "$divide": [
+                                  "$qt_abstencao",
+                                  "$qt_aptos"
+                                ]
+                              },
+                              0
+                            ]
+                          },
+                          -1,
+                          1
+                        ]
+                      },
+                      {
+                        "$floor": {
+                          "$add": [
+                            {
+                              "$multiply": [
+                                {
+                                  "$abs": {
+                                    "$divide": [
+                                      "$qt_abstencao",
+                                      "$qt_aptos"
+                                    ]
+                                  }
+                                },
+                                1000000
+                              ]
+                            },
+                            0.5
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  1000000
+                ]
+              },
+              null
+            ]
+          }
+        }
+      },
+      {
+        "$sort": {
+          "ano": 1,
+          "nr_turno": 1
+        }
+      }
+    ],
+    "cursor": {},
+    "allowDiskUse": true,
+    "$db": "dw_abstencao"
+  },
+  "ok": 1.0
+}
