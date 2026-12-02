@@ -136,3 +136,176 @@ def test_ingerir_fonte_idempotente_e_mantem_csvs_locais(tmp_path, monkeypatch):
     ]
 
 
+def _manifestos_bronze_completos() -> list[dict]:
+    """Manifestos representativos dos 7 anos TSE + eleitorado 2024 + IBGE."""
+    comp = [
+        ("2012", 26, 4_343_342, 1_223_444_970),
+        ("2014", 28, 8_106_360, 2_284_303_996),
+        ("2016", 26, 4_644_846, 1_310_067_381),
+        ("2018", 28, 8_377_682, 2_361_793_031),
+        ("2020", 26, 4_644_923, 1_311_060_201),
+        ("2022", 28, 8_785_738, 2_477_742_034),
+        ("2024", 26, 9_825_477, 2_564_910_477),
+    ]
+    manifestos = []
+    for ano, n_arq, linhas, n_bytes in comp:
+        arquivos = [
+            {
+                "arquivo_origem": f"uf_{i}.csv",
+                "url": f"https://exemplo/{ano}.zip",
+                "data_ingestao": "2026-12-02T00:00:00+00:00",
+                "bytes": n_bytes if i == 0 else 0,
+                "linhas": linhas if i == 0 else 0,
+            }
+            for i in range(n_arq)
+        ]
+        manifestos.append({"fonte": "tse_comparecimento", "ano": ano, "arquivos": arquivos})
+
+    manifestos.append(
+        {
+            "fonte": "tse_eleitorado",
+            "ano": "2024",
+            "arquivos": [
+                {
+                    "arquivo_origem": f"el_{i}.csv",
+                    "url": "https://exemplo/perfil_eleitorado_2024.zip",
+                    "data_ingestao": "2026-12-02T00:00:00+00:00",
+                    "bytes": 1_791_485_048 if i == 0 else 0,
+                    "linhas": 8_940_315 if i == 0 else 0,
+                }
+                for i in range(26)
+            ],
+        }
+    )
+    manifestos.append(
+        {
+            "fonte": "ibge",
+            "ano": "2012-2024",
+            "arquivos": [
+                {
+                    "arquivo_origem": f"ibge_{i}.parquet",
+                    "url": "ibge",
+                    "data_ingestao": "2026-12-02T00:00:00+00:00",
+                    "bytes": 1_183_789 if i == 0 else 0,
+                    "linhas": 94_698 if i == 0 else 0,
+                }
+                for i in range(4)
+            ],
+        }
+    )
+    return manifestos
+
+
+def test_volume_bronze_dos_manifestos_completo():
+    manifestos = _manifestos_bronze_completos()
+
+    df = ingestao.volume_bronze_dos_manifestos(manifestos)
+
+    assert list(df.columns) == ["fonte", "ano", "arquivos", "linhas", "bytes"]
+    assert len(df) == 11  # 7 anos comparecimento + eleitorado 2024 + ibge + 2 totais
+    total_tse = df[df["fonte"] == "total_tse"].iloc[0]
+    total_geral = df[df["fonte"] == "total_geral"].iloc[0]
+    assert int(total_tse["arquivos"]) == 214
+    assert int(total_tse["linhas"]) == 57_668_683
+    assert int(total_geral["arquivos"]) == 218
+    assert int(total_geral["linhas"]) == 57_763_381
+
+
+def test_volume_bronze_dos_manifestos_reingestao_um_ano_mantem_demais():
+    manifestos = _manifestos_bronze_completos()
+    # Simula reingestão de 2014: apenas o manifesto de 2014 muda
+    atualizados = [
+        {
+            "fonte": "tse_comparecimento",
+            "ano": "2014",
+            "arquivos": [
+                {
+                    "arquivo_origem": "perfil_2014_AC.csv",
+                    "url": "https://exemplo/2014.zip",
+                    "data_ingestao": "2026-12-02T01:00:00+00:00",
+                    "bytes": 1234,
+                    "linhas": 8_106_360,
+                }
+            ],
+        }
+        if (m["fonte"] == "tse_comparecimento" and m["ano"] == "2014")
+        else m
+        for m in manifestos
+    ]
+
+    df = ingestao.volume_bronze_dos_manifestos(atualizados)
+
+    anos_comp = list(df[df["fonte"] == "tse_comparecimento"]["ano"])
+    assert anos_comp == ["2012", "2014", "2016", "2018", "2020", "2022", "2024"]
+    assert len(df[df["fonte"] == "tse_eleitorado"]) == 1
+    assert len(df[df["fonte"] == "ibge"]) == 1
+    assert int(df[df["fonte"] == "total_tse"].iloc[0]["linhas"]) == 57_668_683
+
+
+def test_decidir_anos_eleitorado_automatico_e_override():
+    # Abaixo de 50M sem eleitorado na Bronze -> aciona plano B padrão ([2024])
+    assert ingestao.decidir_anos_eleitorado(48_728_368) == [2024]
+    # Acima ou igual a 50M -> não aciona plano B
+    assert ingestao.decidir_anos_eleitorado(50_000_000) == []
+    assert ingestao.decidir_anos_eleitorado(55_000_000) == []
+    # Já existe eleitorado na Bronze -> não precisa reingerir automaticamente
+    assert ingestao.decidir_anos_eleitorado(48_728_368, anos_eleitorado_existentes=[2024]) == []
+    # Override explícito sempre prevalece
+    assert ingestao.decidir_anos_eleitorado(55_000_000, anos_explicitos=[2022, 2024]) == [2022, 2024]
+    assert ingestao.decidir_anos_eleitorado(48_728_368, anos_explicitos=[]) == []
+
+
+def test_fonte_e_ano_do_caminho_hdfs():
+    assert ingestao.fonte_e_ano_do_caminho(
+        "/datalake/bronze/tse/ano=2014/_manifesto.json"
+    ) == ("tse_comparecimento", "2014")
+    assert ingestao.fonte_e_ano_do_caminho(
+        "/datalake/bronze/tse_eleitorado/ano=2024/_manifesto.json"
+    ) == ("tse_eleitorado", "2024")
+    assert ingestao.fonte_e_ano_do_caminho(
+        "/datalake/bronze/ibge/_manifesto.json"
+    ) == ("ibge", "2012-2024")
+
+
+def test_ingerir_um_ano_preserva_relatorio_completo_e_aciona_plano_b_auto(tmp_path, monkeypatch):
+    # Cenário 1: reingestão de 2014 com Bronze já completa (inclui eleitorado 2024)
+    chamadas_fontes = []
+
+    def fake_ingerir_fonte(anos, pasta_base, destino_base, url_template, fonte):
+        chamadas_fontes.append((fonte, list(anos)))
+        return []
+
+    monkeypatch.setattr(ingestao, "ingerir_fonte", fake_ingerir_fonte)
+    monkeypatch.setattr(ingestao, "ler_manifestos_hdfs", lambda: _manifestos_bronze_completos())
+    monkeypatch.setattr(ingestao, "REPORTS", tmp_path)
+
+    df = ingestao.ingerir(anos=[2014], incluir_ibge=False, salvar_relatorio=True)
+
+    assert chamadas_fontes == [("tse_comparecimento", [2014])]
+    assert int(df[df["fonte"] == "total_tse"].iloc[0]["linhas"]) == 57_668_683
+    salvo = (tmp_path / "volume_bronze.csv").read_text(encoding="utf-8")
+    assert "57668683" in salvo
+    assert "tse_comparecimento,2012," in salvo
+
+    # Cenário 2: Bronze sem eleitorado e comparecimento < 50M -> aciona plano B automaticamente
+    chamadas_fontes.clear()
+    sem_eleitorado = [m for m in _manifestos_bronze_completos() if m["fonte"] != "tse_eleitorado"]
+    estado = {"manifestos": sem_eleitorado}
+
+    def fake_ingerir_fonte_2(anos, pasta_base, destino_base, url_template, fonte):
+        chamadas_fontes.append((fonte, list(anos)))
+        if fonte == "tse_eleitorado":
+            estado["manifestos"] = _manifestos_bronze_completos()
+        return []
+
+    monkeypatch.setattr(ingestao, "ingerir_fonte", fake_ingerir_fonte_2)
+    monkeypatch.setattr(ingestao, "ler_manifestos_hdfs", lambda: estado["manifestos"])
+
+    df2 = ingestao.ingerir(anos=[2014], incluir_ibge=False, salvar_relatorio=True)
+
+    assert chamadas_fontes == [("tse_comparecimento", [2014]), ("tse_eleitorado", [2024])]
+    assert int(df2[df2["fonte"] == "total_tse"].iloc[0]["linhas"]) == 57_668_683
+
+
+
+
