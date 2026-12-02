@@ -91,7 +91,11 @@ def hardware(extra: str = "") -> str:
 
     ram = psutil.virtual_memory().total / 2**30
     no_conteiner = os.path.exists("/.dockerenv")
-    sistema = "contêiner Docker (VM WSL2 de 6 vCPU e 10 GB, host Windows 11)" if no_conteiner else f"{platform.system()} {platform.release()}"
+    sistema = f"{platform.system()} {platform.release()}"
+    if platform.system() == "Windows" and int(platform.version().split(".")[-1] or 0) >= 22000:
+        sistema = "Windows 11"  # platform.release() ainda diz "10" no Windows 11
+    if no_conteiner:
+        sistema = "contêiner Docker (VM WSL2 de 6 vCPU e 10 GB, host Windows 11)"
     partes = [_modelo_cpu(), f"{os.cpu_count()} núcleos lógicos", f"{ram:.1f} GB de RAM", sistema]
     if extra:
         partes.append(extra)
