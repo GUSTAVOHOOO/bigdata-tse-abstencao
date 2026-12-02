@@ -121,7 +121,7 @@ As cargas rodam no host e leem `data/gold/servico/`, que o passo 4 gerou. As cre
 
 Os quatro usuários não vêm prontos: crie-os uma vez, nos painéis dos dois serviços, antes da primeira carga. As senhas abaixo são marcadores (`<senha>`); coloque as verdadeiras só no `.env` e no `.streamlit/secrets.toml`.
 
-No Supabase, abra o SQL Editor com o usuário dono do projeto e rode:
+No Supabase, abra o SQL Editor com o usuário dono do projeto (`postgres`, que se torna membro de `etl_carga` na segunda linha, requisito do `alter default privileges for role`) e rode:
 
 ```sql
 -- usuário de carga: dono do esquema dw
@@ -133,13 +133,15 @@ create schema if not exists dw authorization etl_carga;
 create role painel_leitura login password '<senha>';
 grant usage on schema dw to painel_leitura;
 grant select on all tables in schema dw to painel_leitura;
+-- tabelas que o etl_carga criar depois (as cargas recriam as tabelas) também ficam legíveis
+alter default privileges for role etl_carga in schema dw grant select on tables to painel_leitura;
 alter role painel_leitura set default_transaction_read_only = on;
 alter role painel_leitura set statement_timeout = '60s';
 ```
 
 O `supabase.carga` apaga e recria as tabelas a cada execução, então ele repete o `grant usage` e o `grant select` no fim da carga. Nas strings de conexão do pooler, o usuário leva o código do projeto: `etl_carga.<ref>` e `painel_leitura.<ref>`.
 
-No MongoDB Atlas, em Database Access, crie dois usuários com senha: `etl_carga` com a função `readWrite` no banco `dw_abstencao` e `painel_leitura` com a função `read` no mesmo banco (em "Specific Privileges", sem a função de administrador padrão). Em Network Access, libere o IP da máquina que roda as cargas. O Streamlit Community Cloud não tem IP fixo, então o painel publicado só consegue ler o Atlas com `0.0.0.0/0` na lista, o que é aceitável aqui porque o usuário do painel só lê e os dados são públicos. Depois de preencher o `.env`, o `scripts/testar_conexoes.py` confere se os dois usuários de leitura conseguem ler e se a escrita é recusada.
+No MongoDB Atlas, em Database Access, crie dois usuários com senha: `etl_carga` com a função `readWrite` no banco `dw_abstencao` e `painel_leitura` com a função `read` no mesmo banco (no diálogo "Add New Database User", remova a função padrão "Read and write to any database" e use "Specific Privileges"). Em Network Access, libere o IP da máquina que roda as cargas. O Streamlit Community Cloud não tem IP fixo, então o painel publicado só consegue ler o Atlas com `0.0.0.0/0` na lista, o que é aceitável aqui porque o usuário do painel só lê e os dados são públicos. Depois de preencher o `.env`, o `scripts/testar_conexoes.py` confere se os dois usuários de leitura conseguem ler e se a escrita é recusada.
 
 ```bash
 .venv/Scripts/python.exe scripts/testar_conexoes.py   # confere acesso e a recusa de escrita pelos usuários de leitura
