@@ -108,8 +108,9 @@ TEXTOS = {
           "linhas"),
     "3": ("#3 Exterior (ZZ) misturado aos municípios",
           "Criar a coluna exterior e manter as linhas na silver, sem código IBGE e sem região.",
-          "Abstenção de 59,1% (2018) e 51,7% (2022) contra cerca de 20% no país. Fica no total nacional e sai das "
-          "análises por município, UF e IBGE. Afetadas = linhas marcadas como exterior.",
+          "Abstenção no 1º turno de 59,6% (2014), 59,1% (2018) e 51,7% (2022) no exterior, contra 16,4% a 23,2% "
+          "no país (2012–2024). Fica no total nacional e sai das análises por município, UF e IBGE. "
+          "Afetadas = linhas marcadas como exterior.",
           "linhas"),
     "4a": ("#4 Colunas de perfil que só existem em 2024 (-1 vira nulo)",
            "Converter o código -1 em nulo nas seis dimensões de 2024, em vez de tratá-lo como uma categoria. "
@@ -140,7 +141,8 @@ TEXTOS = {
     "6": ("#6 Abstenção muito alta nas faixas mais velhas (cadastro desatualizado?)",
           "Manter os dados oficiais e criar grupo_idade (16–17, 18–69, 70+) e faixa_etaria_agrupada. Afetadas = "
           "linhas de 90 anos ou mais, o conjunto que a análise de sensibilidade exclui (nenhum valor muda).",
-          "Abstenção de 88% a 95% aos 90–94 anos e acima de 96% a partir dos 95. O voto facultativo explica parte; "
+          "Abstenção no 1º turno (sem exterior) de 88,3% a 95,4% aos 90–94 anos e de 86,2% a 98,6% a partir dos "
+          "95 anos em 2012–2024 (acima de 97% na Parte 1, 2018–2024). O voto facultativo explica parte; "
           "a hipótese de cadastro desatualizado não foi testada e entra como limitação.",
           "linhas"),
     "7a": ("#7 Município sem par no de-para TSE → IBGE (par acrescentado)",
@@ -158,8 +160,9 @@ TEXTOS = {
           "Renomear para snake_case e tipar: qt_* int32, códigos Int8/Int16, nr_zona int16, ds_*, sg_uf e nome do "
           "município category, cd_municipio texto de 5 caracteres. Afetadas = 0: a conversão muda o tipo das 43 "
           "colunas, sem remover linhas nem mudar valores.",
-          "A base em texto ocuparia 85,6 GB no pandas contra 9,0 GB tipada, e a máquina tem 15,4 GB de RAM. "
-          "Tipar também evita comparar '08' com '8'. A conversão não perdeu valor em nenhuma linha.",
+          "Na Parte 1 (2018–2024, 31,6 milhões de linhas), a base em texto ocuparia 85,6 GB no pandas contra "
+          "9,0 GB tipada, e a máquina tem 15,4 GB de RAM. Tipar também evita comparar '08' com '8'. "
+          "A conversão não perdeu valor em nenhuma linha.",
           "linhas"),
     "9": ("#9 Falta o tipo de eleição; colunas redundantes",
           "Derivar tipo_eleicao (geral em 2014, 2018 e 2022; municipal em 2012, 2016, 2020 e 2024). Descartar "
@@ -688,10 +691,14 @@ def _sql_lista(valores) -> str:
     return ", ".join("'" + v.replace("'", "''") + "'" for v in sorted(valores))
 
 
-def _caminhos_relatorios(sufixo: str | None = None) -> tuple[Path, Path]:
+def _caminhos_relatorios(sufixo: str | None = None, anos: list[int] | None = None) -> tuple[Path, Path]:
     if not sufixo:
-        return LOG_PATH, AUSENTES_PATH
-    suf = sufixo.lstrip("_")
+        anos_ord = sorted(set(anos)) if anos is not None else None
+        if anos_ord is None or anos_ord == sorted(ANOS_ETAPA1):
+            return LOG_PATH, AUSENTES_PATH
+        suf = "7anos" if anos_ord == sorted(ANOS) else "_".join(str(a) for a in anos_ord)
+    else:
+        suf = sufixo.lstrip("_")
     return REPORTS / f"log_limpeza_{suf}.csv", REPORTS / f"ausentes_antes_depois_{suf}.csv"
 
 
@@ -778,7 +785,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"referencia: {len(ref)} linhas ({ref['linhas'].sum():,} células) -> {REFERENCIA_PATH}")
         return
     anos = args.anos if args.anos is not None else ANOS_ETAPA1
-    log_path, aus_path = _caminhos_relatorios(args.sufixo_relatorios)
+    log_path, aus_path = _caminhos_relatorios(args.sufixo_relatorios, anos=anos)
     t0 = time.time()
     log = construir_silver(anos)
     log.salvar(log_path)

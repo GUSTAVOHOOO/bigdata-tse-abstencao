@@ -307,6 +307,22 @@ def test_anos_etapa1_e_defaults_parte1():
     assert mod_limpeza._caminhos_relatorios(None) == (mod_limpeza.LOG_PATH, mod_limpeza.AUSENTES_PATH)
 
 
+def test_caminhos_relatorios_protege_parte1():
+    from src.config import ANOS_ETAPA1
+
+    assert mod_limpeza._caminhos_relatorios(None, anos=ANOS_ETAPA1) == (
+        mod_limpeza.LOG_PATH, mod_limpeza.AUSENTES_PATH
+    )
+    log_7, aus_7 = mod_limpeza._caminhos_relatorios(None, anos=ANOS)
+    assert log_7.name == "log_limpeza_7anos.csv" and aus_7.name == "ausentes_antes_depois_7anos.csv"
+    log_sub, aus_sub = mod_limpeza._caminhos_relatorios(None, anos=[2012, 2014, 2016])
+    assert log_sub != mod_limpeza.LOG_PATH and aus_sub != mod_limpeza.AUSENTES_PATH
+    assert log_sub.name == "log_limpeza_2012_2014_2016.csv"
+    assert aus_sub.name == "ausentes_antes_depois_2012_2014_2016.csv"
+    log_um, aus_um = mod_limpeza._caminhos_relatorios(None, anos=[2024])
+    assert log_um.name == "log_limpeza_2024.csv" and aus_um.name == "ausentes_antes_depois_2024.csv"
+
+
 def test_gerar_referencia_silver(tmp_path):
     silver_dir = tmp_path / "silver"
     df = derivar(pd.DataFrame([
