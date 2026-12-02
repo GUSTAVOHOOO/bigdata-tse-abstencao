@@ -82,7 +82,11 @@ class FonteSupabase:
                 linhas = cur.fetchall()
                 colunas = [c.name for c in cur.description]
                 break
-            except psycopg.OperationalError:  # conexão derrubada pelo servidor: abre outra e tenta de novo
+            except psycopg.OperationalError as erro:
+                # Só a conexão derrubada (fechada ou quebrada) ou que não abriu merece nova tentativa. O tempo
+                # esgotado da consulta (QueryCanceled, 60 s) e os demais erros do servidor sobem na hora.
+                if isinstance(erro, psycopg.errors.QueryCanceled) or not self._conexao_perdida():
+                    raise
                 self.fechar()
                 if tentativa == 2:
                     raise
@@ -92,6 +96,10 @@ class FonteSupabase:
                 df[c] = df[c].astype(float)
         ms = (time.perf_counter() - t0) * 1000
         return Resultado(df[COLUNAS[consulta]], ms, self.nome, usa_amostra(consulta, filtros), consulta)
+
+    def _conexao_perdida(self) -> bool:
+        """Verdadeiro se não há conexão aberta (nem chegou a abrir) ou se o psycopg a marcou como fechada/quebrada."""
+        return self._conn is None or self._conn.closed or self._conn.broken
 
     def fechar(self) -> None:
         if self._conn is not None:

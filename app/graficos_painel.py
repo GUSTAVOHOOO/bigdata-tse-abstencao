@@ -88,23 +88,33 @@ def _eixos(fig: go.Figure) -> None:
 
 def rodape_fonte(amostra: bool) -> str:
     if amostra:
-        return "TSE, perfil do eleitorado; amostra estratificada de 1% (estimativa), 2012–2024"
+        return "TSE, perfil do eleitorado; amostra estratificada de 1% (taxas estimadas; contagens só da amostra), 2012–2024"
     return "TSE, perfil do eleitorado, base completa (agregadas do data warehouse), 2012–2024"
 
 
 # --------------------------------------------------------------------------------------------------
 # Análises
 # --------------------------------------------------------------------------------------------------
+PLURAL_TIPO = {"geral": "gerais", "municipal": "municipais"}
+
+
 def titulo_serie(df: pd.DataFrame, turno: int) -> str:
-    """A conclusão da série: a maior taxa do período, e o sentido da mudança entre a primeira e a última eleição."""
-    d = df.sort_values("ano")
-    pico = d.loc[d["taxa_abstencao"].idxmax()]
-    if len(d) == 1:
-        return f"A abstenção no {turno}º turno de {int(pico['ano'])} foi de {pct(pico['taxa_abstencao'])}"
-    primeira, ultima = d.iloc[0], d.iloc[-1]
-    verbo = "subiu" if ultima["taxa_abstencao"] > primeira["taxa_abstencao"] else "caiu"
-    return (f"A abstenção {verbo} de {pct(primeira['taxa_abstencao'])} ({int(primeira['ano'])}) para "
-            f"{pct(ultima['taxa_abstencao'])} ({int(ultima['ano'])}); o pico foi {pct(pico['taxa_abstencao'])} em {int(pico['ano'])}")
+    """A conclusão da série, sempre entre eleições do mesmo tipo (geral com geral, municipal com municipal).
+
+    Para cada tipo com duas eleições ou mais diz se a taxa subiu ou caiu da primeira à última; um tipo com
+    uma eleição só informa a taxa dela. Nunca compara uma eleição geral com uma municipal.
+    """
+    partes = []
+    for tipo, g in df.sort_values("ano").groupby("tipo_eleicao", sort=False):
+        plural = PLURAL_TIPO.get(tipo, tipo)
+        primeira, ultima = g.iloc[0], g.iloc[-1]
+        if len(g) == 1:
+            partes.append(f"nas {plural} de {int(primeira['ano'])} foi de {pct(primeira['taxa_abstencao'])}")
+        else:
+            verbo = "subiu" if ultima["taxa_abstencao"] > primeira["taxa_abstencao"] else "caiu"
+            partes.append(f"nas {plural} {verbo} de {pct(primeira['taxa_abstencao'])} ({int(primeira['ano'])}) "
+                          f"para {pct(ultima['taxa_abstencao'])} ({int(ultima['ano'])})")
+    return f"No {turno}º turno, a abstenção " + "; ".join(partes)
 
 
 def fig_serie(df: pd.DataFrame, turno: int, amostra: bool) -> go.Figure:
@@ -127,13 +137,14 @@ def fig_mapa(df: pd.DataFrame, ano: int, turno: int, amostra: bool) -> go.Figure
     """Mapa coroplético das UFs; `df` é a consulta `mapa_uf` já reduzida ao ano escolhido."""
     geo = json.loads(GEOJSON_UFS.read_text(encoding="utf-8"))
     d = df.sort_values("taxa_abstencao", ascending=False)
+    na_amostra = " (na amostra de 1%, não é o total)" if amostra else ""
     fig = go.Figure(go.Choropleth(
         geojson=geo, featureidkey="properties.sg_uf", locations=d["sg_uf"], z=d["taxa_abstencao"],
         colorscale=ESCALA_AZUL, marker={"line": {"color": SUPERFICIE, "width": 0.8}},
         colorbar={"title": {"text": "Taxa de<br>abstenção"}, "tickformat": ".0%", "thickness": 14, "len": 0.7},
         customdata=d[["qt_aptos", "qt_abstencao"]].to_numpy(),
-        hovertemplate="<b>%{location}</b><br>Taxa: %{z:.1%}<br>Aptos: %{customdata[0]:,}<br>"
-                      "Abstenções: %{customdata[1]:,}<extra></extra>",
+        hovertemplate="<b>%{location}</b><br>Taxa: %{z:.1%}<br>Aptos" + na_amostra + ": %{customdata[0]:,}<br>"
+                      "Abstenções" + na_amostra + ": %{customdata[1]:,}<extra></extra>",
     ))
     fig.update_geos(fitbounds="locations", visible=False, bgcolor=SUPERFICIE)
     alto, baixo = d.iloc[0], d.iloc[-1]

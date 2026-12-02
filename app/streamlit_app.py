@@ -65,7 +65,7 @@ def buscar(consulta: str, fonte: str, f: Filtros) -> tuple[Resultado | None, boo
     """Devolve o resultado e se ele veio do cache. Em caso de erro mostra um aviso simples (sem detalhes de conexão)."""
     antes = getattr(_local, "idas", 0)
     try:
-        r = consultar(fonte, consulta, f.anos, f.turno, tuple(f.regioes), tuple(f.ufs), tuple(f.faixas))
+        r = consultar(fonte, consulta, f.anos, f.turno, tuple(sorted(f.regioes)), tuple(sorted(f.ufs)), tuple(sorted(f.faixas)))
     except Exception as erro:  # noqa: BLE001 - o texto do erro pode trazer endereço do servidor, então só o tipo aparece
         st.error(f"Não foi possível consultar o {fonte} ({type(erro).__name__}). Tente de novo ou troque a fonte.")
         return None, False
@@ -80,14 +80,15 @@ def buscar(consulta: str, fonte: str, f: Filtros) -> tuple[Resultado | None, boo
 def legenda(r: Resultado, do_cache: bool) -> None:
     """A legenda de cada gráfico: `fonte · tempo_ms` (PDF, item 4)."""
     extra = " · do cache (tempo da consulta original)" if do_cache else ""
-    estimativa = " · estimativa da amostra de 1%" if r.amostra else ""
+    estimativa = " · amostra de 1%: taxas estimadas, contagens só da amostra" if r.amostra else ""
     st.caption(f"{r.fonte} · {r.tempo_ms:,.0f} ms{extra}{estimativa}".replace(",", "."))
 
 
 def aviso_amostra(r: Resultado) -> None:
     if r.amostra:
-        st.caption("⚠️ Com este filtro (faixa etária, ou UF/região no perfil) os números vêm da amostra de 1% da base: "
-                   "são estimativas, e podem diferir da base completa em alguns décimos de ponto percentual.")
+        st.caption("⚠️ Com este filtro (faixa etária, ou UF/região no perfil) os números vêm da amostra de 1% da base. "
+                   "As **taxas** são estimativas e podem diferir da base completa em alguns décimos de ponto percentual. "
+                   "As **contagens** (aptos e abstenções) são as da amostra, cerca de 1% do total: não são o total do eleitorado.")
 
 
 def vazio(consulta_df: pd.DataFrame, texto: str = "Nenhuma eleição encontrada com esses filtros.") -> bool:
@@ -128,8 +129,10 @@ def aba_visao_geral(fonte: str, f: Filtros) -> None:
     atual = d.iloc[-1]
     st.subheader(f"Eleição de {int(atual['ano'])}: {gp.NOME_TIPO.get(atual['tipo_eleicao'], atual['tipo_eleicao']).lower()}, {f.turno}º turno")
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Eleitores aptos", gp.inteiro(atual["qt_aptos"]))
-    c2.metric("Abstenções", gp.inteiro(atual["qt_abstencao"]))
+    sufixo = " na amostra de 1%" if r.amostra else ""
+    ajuda = "Contagem da amostra de 1%, não é o total do eleitorado." if r.amostra else None
+    c1.metric(f"Eleitores aptos{sufixo}", gp.inteiro(atual["qt_aptos"]), help=ajuda)
+    c2.metric(f"Abstenções{sufixo}", gp.inteiro(atual["qt_abstencao"]), help=ajuda)
     c3.metric("Taxa de abstenção", gp.pct(atual["taxa_abstencao"], 2))
     if pd.notna(atual["variacao_pp"]):
         c4.metric(f"Variação sobre {int(atual['ano']) - 4}", gp.pp(atual["variacao_pp"]), delta=gp.pp(atual["variacao_pp"]),
@@ -141,7 +144,7 @@ def aba_visao_geral(fonte: str, f: Filtros) -> None:
     st.markdown("**Todas as eleições do período**")
     mostra = pd.DataFrame({
         "Ano": d["ano"], "Tipo": d["tipo_eleicao"].map(lambda t: gp.NOME_TIPO.get(t, t)),
-        "Aptos": d["qt_aptos"].map(gp.inteiro), "Abstenções": d["qt_abstencao"].map(gp.inteiro),
+        f"Aptos{sufixo}": d["qt_aptos"].map(gp.inteiro), f"Abstenções{sufixo}": d["qt_abstencao"].map(gp.inteiro),
         "Taxa de abstenção": d["taxa_abstencao"].map(lambda v: gp.pct(v, 2)),
         "Variação (p.p.)": d["variacao_pp"].map(lambda v: gp.num(v, 2, sinal=True) if pd.notna(v) else "—"),
     })
