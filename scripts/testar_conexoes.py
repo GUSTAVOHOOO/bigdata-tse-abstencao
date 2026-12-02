@@ -58,6 +58,50 @@ def testar_supabase() -> None:
             c.execute("drop table if exists dw._teste_conexao")
         tam = c.execute("select pg_size_pretty(pg_database_size(current_database()))").fetchone()[0]
         checar("tamanho do banco", True, tam)
+        testar_supabase_tabelas_reais()
+
+
+def testar_supabase_tabelas_reais() -> None:
+    """Com o usuário somente leitura: `select` nas tabelas reais do `dw` funciona e `insert` é recusado.
+
+    Só roda depois da carga (Task 6); sem as tabelas, avisa e segue. O `insert` fica numa transação
+    desfeita, para não deixar rastro caso o banco o aceitasse por engano.
+    """
+    tabelas = ("dim_tempo", "dim_local", "fato_recorte", "agg_uf_eleicao_turno")
+    with psycopg.connect(os.environ["SUPABASE_DB_URL_LEITURA"]) as r:
+        existentes = {t for (t,) in r.execute("select tablename from pg_tables where schemaname = 'dw'").fetchall()}
+        r.rollback()
+        if not set(tabelas) <= existentes:
+            print("  [aviso] tabelas reais do dw ainda não carregadas; teste de leitura nelas pulado")
+            return
+        for t in tabelas:
+            n = r.execute(f"select count(*) from dw.{t}").fetchone()[0]
+            checar(f"leitura lê dw.{t}", n > 0, f"{n} linhas")
+        r.rollback()
+        for comando in (
+            "insert into dw.dim_tempo (sk_tempo) values (-1)",
+            "update dw.dim_tempo set ano = 0",
+            "delete from dw.agg_uf_eleicao_turno",
+            "create table dw._intruso (id int)",
+        ):
+            try:
+                r.execute(comando)
+                checar(f"leitura NÃO executa `{comando.split()[0]}`", False, "comando foi aceito")
+            except psycopg.Error as e:
+                checar(f"leitura NÃO executa `{comando.split()[0]}`", True, type(e).__name__)
+            finally:
+                r.rollback()
+        # O usuário abre transações somente leitura por padrão; pedindo escrita, é a falta de privilégio que recusa.
+        try:
+            r.execute("set transaction read write")
+            r.execute("insert into dw.dim_tempo (sk_tempo) values (-1)")
+            checar("leitura sem privilégio de INSERT (mesmo com transação de escrita)", False, "insert foi aceito")
+        except psycopg.errors.InsufficientPrivilege as e:
+            checar("leitura sem privilégio de INSERT (mesmo com transação de escrita)", True, type(e).__name__)
+        except psycopg.Error as e:
+            checar("leitura sem privilégio de INSERT (mesmo com transação de escrita)", False, type(e).__name__)
+        finally:
+            r.rollback()
 
 
 def testar_mongo() -> None:

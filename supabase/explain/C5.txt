@@ -1,0 +1,56 @@
+Incremental Sort  (cost=41926.11..41981.75 rows=202 width=63) (actual time=494.629..498.929 rows=349 loops=1)
+  Sort Key: por_uf.ano, por_uf.nr_turno, (rank() OVER (?)), por_uf.sg_uf
+  Presorted Key: por_uf.ano, por_uf.nr_turno
+  Full-sort Groups: 7  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+  Buffers: shared hit=15892
+  ->  WindowAgg  (cost=41925.87..41972.73 rows=202 width=63) (actual time=494.481..498.844 rows=349 loops=1)
+        Buffers: shared hit=15892
+        ->  Incremental Sort  (cost=41925.87..41968.69 rows=202 width=55) (actual time=494.474..498.675 rows=349 loops=1)
+              Sort Key: por_uf.ano, por_uf.nr_turno, por_uf.taxa_abstencao DESC
+              Presorted Key: por_uf.ano, por_uf.nr_turno
+              Full-sort Groups: 7  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+              Buffers: shared hit=15892
+              ->  Subquery Scan on por_uf  (cost=41925.69..41959.67 rows=202 width=55) (actual time=494.368..498.482 rows=349 loops=1)
+                    Buffers: shared hit=15892
+                    ->  Finalize GroupAggregate  (cost=41925.69..41959.67 rows=202 width=55) (actual time=494.367..498.442 rows=349 loops=1)
+                          Group Key: t.ano, t.nr_turno, l.sg_uf
+                          Filter: (round(((1.0 * (sum(f.qt_abstencao))::numeric) / (NULLIF(sum(f.qt_aptos), 0))::numeric), 6) IS NOT NULL)
+                          Buffers: shared hit=15892
+                          ->  Gather Merge  (cost=41925.69..41949.03 rows=203 width=23) (actual time=494.352..498.062 rows=678 loops=1)
+                                Workers Planned: 1
+                                Workers Launched: 1
+                                Buffers: shared hit=15892
+                                ->  Sort  (cost=40925.68..40926.18 rows=203 width=23) (actual time=491.961..491.985 rows=339 loops=2)
+                                      Sort Key: t.ano, t.nr_turno, l.sg_uf
+                                      Sort Method: quicksort  Memory: 38kB
+                                      Buffers: shared hit=15892
+                                      Worker 0:  Sort Method: quicksort  Memory: 38kB
+                                      ->  Partial HashAggregate  (cost=40915.87..40917.90 rows=203 width=23) (actual time=491.671..491.729 rows=339 loops=2)
+                                            Group Key: t.ano, t.nr_turno, l.sg_uf
+                                            Batches: 1  Memory Usage: 77kB
+                                            Buffers: shared hit=15877
+                                            Worker 0:  Batches: 1  Memory Usage: 77kB
+                                            ->  Hash Join  (cost=223.05..30120.84 rows=863602 width=15) (actual time=1.457..334.147 rows=756128 loops=2)
+                                                  Hash Cond: (f.sk_tempo = t.sk_tempo)
+                                                  Buffers: shared hit=15877
+                                                  ->  Hash Join  (cost=221.71..27212.05 rows=863602 width=15) (actual time=1.425..214.442 rows=756128 loops=2)
+                                                        Hash Cond: (f.sk_local = l.sk_local)
+                                                        Buffers: shared hit=15864
+                                                        ->  Parallel Seq Scan on fato_recorte f  (cost=0.00..24642.31 rows=893831 width=16) (actual time=0.006..53.553 rows=759756 loops=2)
+                                                              Buffers: shared hit=15704
+                                                        ->  Hash  (cost=152.07..152.07 rows=5571 width=7) (actual time=1.398..1.399 rows=5571 loops=2)
+                                                              Buckets: 8192  Batches: 1  Memory Usage: 282kB
+                                                              Buffers: shared hit=160
+                                                              ->  Seq Scan on dim_local l  (cost=0.00..152.07 rows=5571 width=7) (actual time=0.009..0.694 rows=5571 loops=2)
+                                                                    Filter: ((NOT exterior) AND (sk_local <> 0))
+                                                                    Rows Removed by Filter: 195
+                                                                    Buffers: shared hit=160
+                                                  ->  Hash  (cost=1.15..1.15 rows=15 width=8) (actual time=0.017..0.017 rows=15 loops=2)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                        Buffers: shared hit=2
+                                                        ->  Seq Scan on dim_tempo t  (cost=0.00..1.15 rows=15 width=8) (actual time=0.010..0.012 rows=15 loops=2)
+                                                              Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=21
+Planning Time: 0.376 ms
+Execution Time: 499.025 ms

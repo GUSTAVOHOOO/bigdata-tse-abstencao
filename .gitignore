@@ -19,3 +19,4 @@ __pycache__/
 .streamlit/secrets.toml
 supabase/.temp/
 !reports/consultas_gold/*.csv
+!supabase/tamanho.csv
