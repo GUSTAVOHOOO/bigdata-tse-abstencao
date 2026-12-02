@@ -79,9 +79,7 @@ def buscar(consulta: str, fonte: str, f: Filtros) -> tuple[Resultado | None, boo
 
 def legenda(r: Resultado, do_cache: bool) -> None:
     """A legenda de cada gráfico: `fonte · tempo_ms` (PDF, item 4)."""
-    extra = " · do cache (tempo da consulta original)" if do_cache else ""
-    estimativa = " · amostra de 1%: taxas estimadas, contagens só da amostra" if r.amostra else ""
-    st.caption(f"{r.fonte} · {r.tempo_ms:,.0f} ms{extra}{estimativa}".replace(",", "."))
+    st.caption(gp.texto_legenda(r.fonte, r.tempo_ms, do_cache, r.amostra))
 
 
 def aviso_amostra(r: Resultado) -> None:

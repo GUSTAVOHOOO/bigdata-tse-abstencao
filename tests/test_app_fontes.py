@@ -295,3 +295,26 @@ def test_mapa_na_amostra_diz_que_a_contagem_nao_e_o_total():
                       "qt_abstencao": [600, 400], "taxa_abstencao": [0.2, 0.2]})
     assert "não é o total" in fig_mapa(d, 2024, 1, True).data[0].hovertemplate
     assert "não é o total" not in fig_mapa(d, 2024, 1, False).data[0].hovertemplate
+
+
+def test_legenda_so_formata_o_numero():
+    from app.graficos_painel import texto_legenda
+
+    t = texto_legenda("MongoDB", 1234.4, False, True)
+    assert t == "MongoDB · 1.234 ms · amostra de 1%: taxas estimadas, contagens só da amostra"
+    assert texto_legenda("Supabase", 21.2, True, False) == "Supabase · 21 ms · do cache (tempo da consulta original)"
+
+
+def test_rodape_da_amostra_cabe_no_mapa_de_meia_largura():
+    from app.graficos_painel import rodape_fonte
+
+    assert len("Fonte: " + rodape_fonte(True) + ". 1º turno de 2024.") <= 95  # o mapa tem cerca de 700 px a 11 px
+
+
+def test_titulo_do_perfil_com_uma_faixa_so_diz_a_taxa():
+    from app.graficos_painel import titulo_perfil
+
+    uma = pd.DataFrame({"ano": [2022, 2024], "faixa_etaria_agrupada": ["18–24", "18–24"], "taxa_abstencao": [0.2, 0.241]})
+    assert titulo_perfil(uma) == "Em 2024, a abstenção entre 18–24 anos é de 24,1%"
+    duas = pd.DataFrame({"ano": [2024, 2024], "faixa_etaria_agrupada": ["18–24", "70+"], "taxa_abstencao": [0.241, 0.511]})
+    assert titulo_perfil(duas) == "Em 2024, a abstenção é maior entre 70+ anos (51,1%) e menor entre 18–24 (24,1%)"

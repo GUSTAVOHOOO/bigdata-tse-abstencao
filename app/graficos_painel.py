@@ -86,9 +86,17 @@ def _eixos(fig: go.Figure) -> None:
     fig.update_yaxes(gridcolor=GRADE, zeroline=False)
 
 
+def texto_legenda(fonte: str, tempo_ms: float, do_cache: bool, amostra: bool) -> str:
+    """A legenda de cada gráfico: `fonte · tempo_ms`. Só o número ganha o ponto de milhar (1.234 ms)."""
+    ms = f"{tempo_ms:,.0f}".replace(",", ".")
+    extra = " · do cache (tempo da consulta original)" if do_cache else ""
+    nota = " · amostra de 1%: taxas estimadas, contagens só da amostra" if amostra else ""
+    return f"{fonte} · {ms} ms{extra}{nota}"
+
+
 def rodape_fonte(amostra: bool) -> str:
-    if amostra:
-        return "TSE, perfil do eleitorado; amostra estratificada de 1% (taxas estimadas; contagens só da amostra), 2012–2024"
+    if amostra:  # curto, para caber no mapa de meia largura
+        return "TSE, perfil do eleitorado; amostra de 1% (taxas estimadas), 2012–2024"
     return "TSE, perfil do eleitorado, base completa (agregadas do data warehouse), 2012–2024"
 
 
@@ -174,6 +182,17 @@ def fig_ranking(df: pd.DataFrame, ano: int, turno: int, amostra: bool) -> go.Fig
     return _moldura(fig, titulo, rodape_fonte(amostra) + f". {turno}º turno de {ano}.", max(430, 22 * len(d) + 170))
 
 
+def titulo_perfil(d: pd.DataFrame) -> str:
+    """Maior e menor faixa da última eleição; com uma faixa só (filtro), informa apenas a taxa dela."""
+    ultimo = int(d["ano"].max())
+    do_ano = d[d["ano"] == ultimo].sort_values("taxa_abstencao")
+    alta, baixa = do_ano.iloc[-1], do_ano.iloc[0]
+    if len(do_ano) == 1:
+        return f"Em {ultimo}, a abstenção entre {alta['faixa_etaria_agrupada']} anos é de {pct(alta['taxa_abstencao'])}"
+    return (f"Em {ultimo}, a abstenção é maior entre {alta['faixa_etaria_agrupada']} anos ({pct(alta['taxa_abstencao'])}) "
+            f"e menor entre {baixa['faixa_etaria_agrupada']} ({pct(baixa['taxa_abstencao'])})")
+
+
 def fig_perfil(df: pd.DataFrame, turno: int, amostra: bool) -> go.Figure:
     """Mapa de calor faixa etária × eleição. A faixa "NÃO INFORMADO" (poucos eleitores) fica fora do desenho."""
     d = df[df["faixa_etaria_agrupada"].isin(ORDEM_FAIXA)]
@@ -187,12 +206,7 @@ def fig_perfil(df: pd.DataFrame, turno: int, amostra: bool) -> go.Figure:
     ))
     fig.update_xaxes(title="Ano da eleição", type="category")
     fig.update_yaxes(title="Faixa etária (anos)", autorange="reversed", type="category")
-    ultimo = d["ano"].max()
-    do_ano = d[d["ano"] == ultimo].sort_values("taxa_abstencao")
-    alta, baixa = do_ano.iloc[-1], do_ano.iloc[0]
-    titulo = (f"Em {ultimo}, a abstenção é maior entre {alta['faixa_etaria_agrupada']} anos ({pct(alta['taxa_abstencao'])}) "
-              f"e menor entre {baixa['faixa_etaria_agrupada']} ({pct(baixa['taxa_abstencao'])})")
-    return _moldura(fig, titulo, rodape_fonte(amostra) + f". {turno}º turno; 16–17 e 70+ têm voto facultativo.")
+    return _moldura(fig, titulo_perfil(d), rodape_fonte(amostra) + f". {turno}º turno; 16–17 e 70+ têm voto facultativo.")
 
 
 # --------------------------------------------------------------------------------------------------
