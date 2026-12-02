@@ -1,0 +1,36 @@
+# Comparação dos modelos: Spark SQL, Supabase e MongoDB Atlas
+
+Este relatório responde à seção 4.3 do enunciado da Etapa 2. Ele compara a Gold no HDFS (Spark SQL), o PostgreSQL do Supabase e o MongoDB Atlas, que guardam o mesmo recorte da fato. Os tempos de consulta ficam de fora: eles são medidos no benchmark (Task 9, `benchmarks/resultados.csv`).
+
+Antes da tabela, o que prova que a comparação vale: as dez consultas (C1 a C10) rodadas sobre `dw.fato_recorte` no Spark dão as mesmas linhas e os mesmos números no Supabase e no MongoDB. Inteiros batem exatamente e as taxas batem com tolerância de 1e-9; a maior diferença bruta foi 0. O resultado está em `reports/validacao_consultas.csv` e o comparador em `benchmarks/validar_consultas.py`.
+
+## Os dados em cada lado
+
+A Gold completa tem 43.404.730 linhas na fato e fica só no HDFS. Os dois bancos gratuitos guardam o recorte estratificado de fração 0,010 (434.717 linhas, 1,0015% da fato), com as mesmas dimensões, o mesmo IBGE e as mesmas três tabelas agregadas (`reports/recorte.md`). Por isso o tamanho e o tempo de carga abaixo não se comparam linha a linha: onde cabe, a tabela traz também o valor por linha.
+
+## Tabela comparativa
+
+| Critério | Spark SQL (Gold no HDFS) | Supabase (PostgreSQL) | MongoDB Atlas (M0) |
+|---|---|---|---|
+| Modelagem | Esquema estrela em 10 tabelas do banco `dw`: 5 dimensões, a fato `fato_comparecimento`, `ibge_municipio_ano` e 3 agregadas. Parquet com zstd, fato particionada por `ano`. | As mesmas tabelas em esquema relacional (`dw`), com chaves primárias, 5 chaves estrangeiras na fato (`fato_recorte`) e 7 índices. Somas em `bigint`, `pib_per_capita` em `numeric`. | 5 coleções: `fato_celulas` (um documento por linha da fato, com tempo, local, perfil e flags embutidos), `municipios` (um documento por município, com o IBGE de todos os anos num array) e as 3 agregadas. |
+| Linguagem de consulta | Spark SQL (padrão ANSI com funções de janela). | SQL do PostgreSQL. | Pipelines de agregação (`$match`, `$group`, `$setWindowFields`, `$lookup`, `$unionWith`), escritos como listas de dicionários em Python. |
+| Facilidade de escrever as 10 consultas | Alta. É SQL declarativo; `RANK`, `LAG` e `NTILE` existem prontos. As 10 consultas somam 255 linhas de código (`warehouse/consultas.sql`). | Alta. A porta saiu quase por cópia: as mudanças foram o `::bigint` nas somas e a C7, que somei por município antes de juntar com os quintis (42 linhas). Total de 264 linhas (`supabase/consultas.sql`). | Média a baixa. As 10 funções têm 423 linhas, mais auxiliares: o arredondamento "meio para longe do zero" (o `$round` do Mongo arredonda meio para o par), a variação em pontos percentuais em inteiros e o `_ramo_c7` (85 linhas). O `NTILE` não existe, então a C7 calcula a posição por soma acumulada; a C8 precisou de `$topN`. |
+| Tamanho ocupado | Gold completa: 218,5 MiB no HDFS (437,0 MiB com replicação 2), dos quais a fato é 212,7 MiB, ou cerca de 5 bytes por linha. O recorte no catálogo (`fato_recorte`) ocupa 2,6 MiB. | Banco inteiro: 89,21 MB (`pg_database_size`). A fato tem 59,60 MB, sendo 36,90 de dados e 22,67 de índices (137,1 bytes por linha). | `dataSize + indexSize` de 304,00 MB (280,22 de dados e 23,78 de índices), sem compressão, que é o que a cota de 512 MB conta. Comprimido (`storageSize + indexSize`): 79,60 MB. A fato tem 250,24 MB de BSON, 575 bytes por documento (623 com índices). |
+| Tempo de carga | Construir a Gold a partir da Silver: 356,6 s para 43.404.730 linhas (cerca de 122 mil linhas por segundo). Exportar o recorte e os Parquets de serviço: 39,7 s. | 17,5 s no total, 12,4 s só para a fato (cerca de 35 mil linhas por segundo); índices 1,1 s. | 510,1 s no total; a fato levou 433,5 s (cerca de 1.000 documentos por segundo, em lotes de 5.000); índices 4,8 s. |
+| Limitações encontradas | Precisa do cluster (HDFS e YARN): cada consulta paga a subida da sessão e o planejamento, e não há índices nem transações. A Gold completa só existe aqui. | Limite de 500 MB do plano gratuito, que forçou o recorte. A C7 copiada literal levava 14,5 s (laço aninhado com 39 milhões de linhas descartadas); somando por município antes, caiu para 0,7 s. | Cota do M0 de 512 MB contando dados sem compressão: a carga com fração 0,035 foi bloqueada aos 512,08 MB e a fração caiu para 0,015 e depois para 0,010. O M0 ignora `allowDiskUse` e limita cada ordenação a 32 MB; inserir 100.000 documentos de uma vez derrubou a conexão; a carga é lenta; o `NTILE` não existe e foi montado à mão. |
+
+Fontes dos números: Spark em `.superpowers/sdd/2026-12-01-etapa2/task-5-report.md` (tempo de 356,6 s, linhas, esquema), `data/gold/servico/manifesto.json` (39,7 s e as linhas do recorte) e `hdfs dfs -du` sobre `/datalake/gold` medido nesta task; Supabase em `supabase/tamanho.csv`, `task-6-report.md` e `task-7-supabase-0010.log` (tempos por tabela); MongoDB em `mongodb/tamanho.json` (tamanhos e segundos por coleção), `task-7-report.md` e `reports/recorte.md`. Os 17,5 s e os 510,1 s são a soma dos tempos por tabela, índices e permissões desses arquivos. As contagens de linhas de código saem de `warehouse/consultas.sql`, `supabase/consultas.sql` e das funções `c1` a `c10` de `mongodb/pipelines.py`, sem comentários nem linhas em branco.
+
+## O que a validação encontrou
+
+Nenhuma divergência. Os pontos que podiam causar diferença foram tratados antes, na escrita das consultas: no Spark e no Postgres a razão é calculada em decimal (`1.0 * soma / soma`), e o `ROUND` dos dois arredonda o meio para longe do zero, igual ao arredondamento escrito à mão no pipeline do Mongo. A variação em pontos percentuais no Mongo é feita sobre milionésimos inteiros, e o desempate do `NTILE` na C7 é o mesmo nos três (`ORDER BY valor, sk_local`).
+
+## Embutir ou referenciar no MongoDB
+
+O modelo do Mongo mistura as duas escolhas.
+
+Tempo, local e perfil ficam embutidos em cada documento de `fato_celulas`. As consultas C1 a C10 filtram e agrupam justamente por ano, turno, UF, região, faixa etária e escolaridade, então ter esses campos no próprio documento permite um `$match` inicial com índice (`tempo.ano`, `local.uf`, `perfil.faixa`) e um `$group` sem nenhum `$lookup`. As dimensões mudam pouco, e os rótulos que o painel mostra já vêm junto. O preço é o espaço: o documento tem 575 bytes de BSON, contra 137 bytes por linha no Postgres, porque cada documento repete nomes de campo e rótulos como "ENSINO MÉDIO COMPLETO". Foi esse custo que fez a fração do recorte cair de 0,035 para 0,010.
+
+O IBGE (população e PIB per capita por município e ano) fica referenciado: está em `municipios`, um documento por município com o array `ibge`, e só a C7 precisa dele. Embutir esses valores em cada linha da fato repetiria a mesma população por todas as células de um município (milhares de vezes por eleição) e não serviria a nenhuma outra consulta. Como a C7 agrega a fato por município antes de juntar, o `$lookup` roda sobre dezenas de milhares de linhas e não sobre o recorte inteiro. A desvantagem é a C7 ser a consulta mais lenta e mais longa do Mongo, por causa do `$unionWith` que classifica todos os municípios do país nos quintis.
+
+A regra que seguimos: embute o que a consulta lê junto com a medida, em toda linha; referencia o que é grande, repetido e usado por uma só consulta.
