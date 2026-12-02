@@ -554,6 +554,7 @@ def construir_silver(
     (
         df_silver.write.mode("overwrite")
         .option("compression", "zstd")
+        .option("partitionOverwriteMode", "dynamic")
         .partitionBy("ano", "sg_uf")
         .parquet(destino)
     )

@@ -264,9 +264,13 @@ def test_schema_explicito_sem_inferencia(spark, tmp_path):
     data_ing = "2026-12-02T00:54:00+00:00"
     bronze_dir = _montar_bronze_local(tmp_path / "bronze", 2024, FIXTURE_2024, data_ingestao=data_ing)
 
-    status_store = spark.sparkContext._jsc.sc().statusStore()
+    sc = spark.sparkContext._jsc.sc()
+    status_store = sc.statusStore()
+    listener_bus = sc.listenerBus()
+    listener_bus.waitUntilEmpty()
     jobs_antes = status_store.jobsList(None).size()
     df = ler_bronze(spark, [2024], inferir=False, base=bronze_dir.as_uri())
+    listener_bus.waitUntilEmpty()
     jobs_depois = status_store.jobsList(None).size()
 
     assert jobs_depois == jobs_antes, "ler_bronze(inferir=False) não deve disparar job de inferência"
@@ -283,8 +287,10 @@ def test_schema_explicito_sem_inferencia(spark, tmp_path):
     assert amostra["data_ingestao"] == data_ing
 
     # Com inferir=True deve disparar inferência de esquema (job > 0) e inferir colunas numéricas
+    listener_bus.waitUntilEmpty()
     jobs_antes_inf = status_store.jobsList(None).size()
     df_inf = ler_bronze(spark, [2024], inferir=True, base=bronze_dir.as_uri())
+    listener_bus.waitUntilEmpty()
     jobs_depois_inf = status_store.jobsList(None).size()
     assert jobs_depois_inf > jobs_antes_inf
     assert dict(df_inf.dtypes)["QT_APTOS"] != "string"
@@ -401,15 +407,144 @@ def test_construir_e_validar_silver_local(spark, tmp_path):
     )
     ref_csv = tmp_path / "ref.csv"
     ref_df.to_csv(ref_csv, index=False)
+
+    aus_rows = []
+    for col in [*SCHEMA_SILVER.names, "ano", "sg_uf"]:
+        if col.startswith("ds_"):
+            aus = (silver_pd[col].isna() | (silver_pd[col] == mod_limpeza.NAO_INFORMADO)).sum()
+        else:
+            aus = silver_pd[col].isna().sum()
+        aus_rows.append(
+            {
+                "coluna": col,
+                "pct_ausente_antes": 0.0,
+                "pct_ausente_depois": round(100.0 * aus / len(silver_pd), 4),
+            }
+        )
+    aus_csv = tmp_path / "ausentes.csv"
+    pd.DataFrame(aus_rows).to_csv(aus_csv, index=False)
+
     val_csv = tmp_path / "validacao.csv"
+    val_nulos_csv = tmp_path / "validacao_nulos.csv"
 
     res = validar(
         spark,
         silver_path=destino_silver.as_uri(),
         referencia_path=ref_csv,
         saida_path=val_csv,
+        ausentes_path=aus_csv,
+        saida_nulos_path=val_nulos_csv,
     )
     assert val_csv.exists()
+    assert val_nulos_csv.exists()
     assert len(res) == 1
     assert bool(res["igual"].all())
+    assert bool(res["nulos_igual"].all())
+    assert res.loc[0, "nulos_divergentes"] == ""
     assert "nulos_pib_mil_reais" in res.columns
+    nulos_df = res.attrs["validacao_nulos"]
+    assert bool(nulos_df["nulos_igual"].all())
+
+    # Divergência de nulos deve ficar visível em validar() e falhar no CLI (exit != 0)
+    from spark import validar_silver as mod_validar
+
+    aus_err = pd.DataFrame(aus_rows)
+    aus_err.loc[aus_err["coluna"] == "cd_genero", "pct_ausente_depois"] = 99.99
+    aus_err_csv = tmp_path / "ausentes_err.csv"
+    aus_err.to_csv(aus_err_csv, index=False)
+
+    res_err = validar(
+        spark,
+        silver_path=destino_silver.as_uri(),
+        referencia_path=ref_csv,
+        saida_path=tmp_path / "validacao_err.csv",
+        ausentes_path=aus_err_csv,
+    )
+    assert bool(res_err["nulos_igual"].all()) is False
+    assert "cd_genero" in str(res_err.loc[0, "nulos_divergentes"])
+
+    class _SessaoSemStop:
+        def __init__(self, real):
+            self._real = real
+
+        def __getattr__(self, item):
+            return getattr(self._real, item)
+
+        def stop(self):
+            return None
+
+    orig_criar = mod_validar.criar_sessao
+    mod_validar.criar_sessao = lambda **kw: _SessaoSemStop(spark)
+    try:
+        with pytest.raises(SystemExit) as exc:
+            mod_validar.main(
+                [
+                    "--silver",
+                    destino_silver.as_uri(),
+                    "--referencia",
+                    str(ref_csv),
+                    "--ausentes",
+                    str(aus_err_csv),
+                    "--saida",
+                    str(tmp_path / "cli_val.csv"),
+                    "--saida-nulos",
+                    str(tmp_path / "cli_val_nulos.csv"),
+                    "--master",
+                    "local[2]",
+                ]
+            )
+        assert exc.value.code != 0
+    finally:
+        mod_validar.criar_sessao = orig_criar
+
+
+def test_construir_silver_overwrite_dinamico_preserva_outros_anos(spark, tmp_path):
+    """Gravar um subconjunto de anos não apaga os demais nem duplica linhas ao regravar."""
+    from spark.silver import construir_silver
+
+    depara, populacao, pib = _fixtures_ibge_pandas()
+    bronze_tse = _montar_bronze_local(tmp_path / "bronze_tse", 2024, FIXTURE_2024)
+    _montar_bronze_local(bronze_tse, 2014, FIXTURE_2014)
+
+    bronze_ibge = tmp_path / "bronze_ibge"
+    bronze_ibge.mkdir()
+    depara.to_parquet(bronze_ibge / "depara_tse_ibge.parquet", index=False)
+    populacao.to_parquet(bronze_ibge / "populacao_municipios.parquet", index=False)
+    pib.to_parquet(bronze_ibge / "pib_municipios.parquet", index=False)
+
+    destino_silver = tmp_path / "silver_tse"
+
+    # 1) Grava apenas 2024
+    construir_silver(
+        spark,
+        anos=[2024],
+        destino=destino_silver.as_uri(),
+        bronze_tse=bronze_tse.as_uri(),
+        bronze_ibge=bronze_ibge.as_uri(),
+    )
+    qtd_2024_inicial = spark.read.parquet(destino_silver.as_uri()).filter("ano = 2024").count()
+    assert qtd_2024_inicial > 0
+
+    # 2) Grava apenas 2014 — deve preservar ano=2024
+    construir_silver(
+        spark,
+        anos=[2014],
+        destino=destino_silver.as_uri(),
+        bronze_tse=bronze_tse.as_uri(),
+        bronze_ibge=bronze_ibge.as_uri(),
+    )
+    assert (destino_silver / "ano=2024").exists(), "gravação de 2014 apagou a partição ano=2024"
+    assert (destino_silver / "ano=2014").exists()
+
+    # 3) Regrava 2024 — não deve duplicar linhas nem apagar ano=2014
+    construir_silver(
+        spark,
+        anos=[2024],
+        destino=destino_silver.as_uri(),
+        bronze_tse=bronze_tse.as_uri(),
+        bronze_ibge=bronze_ibge.as_uri(),
+    )
+    df_final = spark.read.parquet(destino_silver.as_uri())
+    assert (destino_silver / "ano=2014").exists()
+    assert df_final.filter("ano = 2024").count() == qtd_2024_inicial
+    assert df_final.filter("ano = 2014").count() > 0
