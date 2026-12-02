@@ -1,5 +1,6 @@
 """Testes das funções de limpeza, integração IBGE e camada silver."""
 from datetime import date
+import inspect
 from pathlib import Path
 
 import pandas as pd
@@ -293,3 +294,31 @@ def test_limpar_particao_layout_2014(monkeypatch):
     assert r_antigo["qt_comparecimento_tte"].isna().all()
     assert r_antigo["qt_abstencao_tte"].isna().all()
     assert (r_antigo["qt_aptos"] == r_antigo["qt_comparecimento"] + r_antigo["qt_abstencao"]).all()
+
+
+def test_anos_etapa1_e_defaults_parte1():
+    from src.config import ANOS_ETAPA1
+
+    assert ANOS_ETAPA1 == [2018, 2020, 2022, 2024]
+    assert inspect.signature(mod_limpeza.construir_silver).parameters["anos"].default == ANOS_ETAPA1
+    log_p, aus_p = mod_limpeza._caminhos_relatorios("7anos")
+    assert log_p.name == "log_limpeza_7anos.csv"
+    assert aus_p.name == "ausentes_antes_depois_7anos.csv"
+    assert mod_limpeza._caminhos_relatorios(None) == (mod_limpeza.LOG_PATH, mod_limpeza.AUSENTES_PATH)
+
+
+def test_gerar_referencia_silver(tmp_path):
+    silver_dir = tmp_path / "silver"
+    df = derivar(pd.DataFrame([
+        _celula(ano=2014, sg_uf="AC", cd_municipio="01007", qt_aptos=15, qt_comparecimento=12, qt_abstencao=3),
+        _celula(ano=2014, sg_uf="AC", cd_municipio="01007", cd_genero=4, qt_aptos=5, qt_comparecimento=4, qt_abstencao=1),
+        _celula(ano=2022, sg_uf="MG", cd_municipio="40134", qt_aptos=10, qt_comparecimento=8, qt_abstencao=2),
+    ]))
+    salvar_silver(df, raiz=silver_dir)
+    out = tmp_path / "referencia.csv"
+    ref = mod_limpeza.gerar_referencia_silver(raiz_silver=silver_dir, path=out)
+    assert out.exists()
+    assert list(ref.columns) == ["ano", "sg_uf", "linhas", "qt_aptos", "qt_comparecimento", "qt_abstencao"]
+    assert len(ref) == 2
+    ac = ref.set_index(["ano", "sg_uf"]).loc[(2014, "AC")]
+    assert ac["linhas"] == 2 and ac["qt_aptos"] == 20 and ac["qt_comparecimento"] == 16 and ac["qt_abstencao"] == 4

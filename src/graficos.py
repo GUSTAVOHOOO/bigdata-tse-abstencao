@@ -31,7 +31,8 @@ from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 from matplotlib.ticker import FuncFormatter, MultipleLocator  # noqa: E402
 
-from src.config import BRONZE, FIGURAS, GOLD, REPORTS  # noqa: E402
+from src.config import ANOS_ETAPA1, BRONZE, FIGURAS, GOLD, REPORTS  # noqa: E402
+from src.limpeza import tipo_eleicao  # noqa: E402
 
 GEO = BRONZE / "geo"
 ANO_ULTIMO = 2024           # figuras de corte transversal (UF, faixa, região, heatmap, mapa)
@@ -311,8 +312,14 @@ def _salvar(fig: Figure, nome: str) -> Path:
 # Figuras
 # ---------------------------------------------------------------------------------------------
 
+def rotulo_eleicao(ano: int) -> str:
+    """Rótulo do eixo X da Figura 1 com o tipo de eleição derivado de `tipo_eleicao`."""
+    return f"{int(ano)}\n{tipo_eleicao(int(ano))}"
+
+
 def fig_01_abstencao_por_eleicao() -> Path:
-    serie = taxas_por(_gold("turnos"), ["conjunto", "nr_turno", "ano"])
+    turnos = _gold("turnos").query("ano in @ANOS_ETAPA1")
+    serie = taxas_por(turnos, ["conjunto", "nr_turno", "ano"])
     t1 = serie[(serie["conjunto"] == "todos") & (serie["nr_turno"] == 1)].set_index("ano")["taxa"]
     t2 = serie[(serie["conjunto"] == "com_2o_turno") & (serie["nr_turno"] == 2)].set_index("ano")["taxa"]
     t1_cidades_2o = serie[(serie["conjunto"] == "com_2o_turno") & (serie["nr_turno"] == 1)].set_index("ano")["taxa"]
@@ -340,7 +347,7 @@ def fig_01_abstencao_por_eleicao() -> Path:
             ax.annotate(_pct(y), (x, y), textcoords="offset points", xytext=(0, 10 * lado), ha="center",
                         va="bottom" if lado > 0 else "top", fontsize=9, color=TINTA)
     ax.set_xticks(anos)
-    ax.set_xticklabels([f"{a}\n{'geral' if a in (2018, 2022) else 'municipal'}" for a in anos])
+    ax.set_xticklabels([rotulo_eleicao(a) for a in anos])
     ax.yaxis.set_major_locator(MultipleLocator(0.02))  # marcas em 2 p.p.: rótulos inteiros e exatos
     ax.yaxis.set_major_formatter(_fmt_pct(0))
     ax.set_ylim(0.14, 0.34)

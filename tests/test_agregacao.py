@@ -122,3 +122,11 @@ def test_perfil_mantem_rotulo_nulo():
     assert len(r) == 2
     assert r["grupo_idade"].notna().all()
     assert (r["grupo_idade"] == "NÃO INFORMADO").sum() == 1
+
+
+def test_agregacao_filtra_anos_etapa1_por_padrao():
+    from src.config import ANOS_ETAPA1
+
+    sql = ag._silver("ano", "nr_turno = 1")
+    esperado = ", ".join(str(a) for a in ANOS_ETAPA1)
+    assert f"ano IN ({esperado})" in sql

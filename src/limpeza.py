@@ -35,11 +35,12 @@ import pyarrow as pa  # noqa: E402
 import pyarrow.dataset as ds  # noqa: E402
 import pyarrow.parquet as pq  # noqa: E402
 
-from src.config import ANOS, REPORTS, SENTINELAS, SILVER  # noqa: E402
+from src.config import ANOS, ANOS_ETAPA1, REPORTS, SENTINELAS, SILVER  # noqa: E402
 
 SILVER_TSE = SILVER / "tse"
 LOG_PATH = REPORTS / "log_limpeza.csv"
 AUSENTES_PATH = REPORTS / "ausentes_antes_depois.csv"
+REFERENCIA_PATH = REPORTS / "referencia_silver_pandas.csv"
 METADADOS_PATH = SILVER / "tse_metadados.json"
 
 NAO_INFORMADO = "NÃO INFORMADO"
@@ -87,15 +88,6 @@ DATAS_TURNO: dict[int, dict[int, date]] = {
     2022: {1: date(2022, 10, 2), 2: date(2022, 10, 30)},
     2024: {1: date(2024, 10, 6), 2: date(2024, 10, 27)},
 }
-
-
-def tipo_eleicao(ano: int) -> str:
-    """Classifica a eleição pelo ano: 'geral' (2014, 2018, 2022) ou 'municipal' (2012, 2016, 2020, 2024)."""
-    if ano % 4 == 2:
-        return "geral"
-    if ano % 4 == 0:
-        return "municipal"
-    raise ValueError(f"ano sem eleição ordinária: {ano}")
 FAIXAS_AGRUPADAS = ["16–17", "18–24", "25–34", "35–44", "45–59", "60–69", "70+"]
 GRUPOS_IDADE = ["16–17", "18–69", "70+"]
 
@@ -110,7 +102,7 @@ TEXTOS = {
           "linhas"),
     "2": ("#2 Chave da linha não é única (células partidas)",
           "Somar todas as qt_* pela chave completa (ano, turno, UF, município, zona e códigos de perfil). Nenhum duplicado é apagado.",
-          "Os 1.979 duplicados exatos da EDA são pedaços de uma mesma célula, quase sempre com 1 eleitor. "
+          "Os 1.979 duplicados exatos da EDA (Parte 1, 2018–2024) são pedaços de uma mesma célula, quase sempre com 1 eleitor. "
           "Apagá-los tiraria eleitores reais; somar devolve uma linha por chave com os mesmos totais. "
           "Afetadas = linhas absorvidas pela soma.",
           "linhas"),
@@ -122,15 +114,15 @@ TEXTOS = {
     "4a": ("#4 Colunas de perfil que só existem em 2024 (-1 vira nulo)",
            "Converter o código -1 em nulo nas seis dimensões de 2024, em vez de tratá-lo como uma categoria. "
            "Afetadas = células de código anuladas, sobre as células das seis colunas.",
-           "O LEIAME usa -1 para não informado, e em 2018–2022 essas colunas trazem -1 em todas as linhas. "
+           "O LEIAME usa -1 para não informado, e nos anos anteriores a 2024 essas colunas trazem -1 em todas as linhas. "
            "Viés: em 2024 só 10,2% dos aptos declararam cor/raça, e eles se abstêm menos (16,6% contra 22,3% dos "
            "que não declararam). Uma taxa por cor/raça feita só com os informados descreve esse grupo menor e "
            "não o eleitorado.",
            "celulas"),
     "4b": ("#4 Colunas de perfil que só existem em 2024 (remoção e reagregação)",
-           "Tirar da silver as 12 colunas de cor/raça, quilombola, Libras, identidade de gênero, idioma e grupo indígena e reagregar pela chave comum aos quatro anos.",
+           "Tirar da silver as 12 colunas de cor/raça, quilombola, Libras, identidade de gênero, idioma e grupo indígena e reagregar pela chave comum aos anos.",
            "Não há série histórica: cor/raça não é informada para 89,8% dos aptos de 2024. As colunas partem as "
-           "células (as de 1 eleitor passam de 24% para 44%) e impedem uma chave comum entre os anos. "
+           "células (as de 1 eleitor passam de 24% para 44% em 2024) e impedem uma chave comum entre os anos. "
            "Viés: a silver não permite analisar 2024 por cor/raça, quilombolas, Libras, identidade de gênero ou "
            "povos indígenas. Quem precisar disso volta à bronze de 2024, sabendo que o resultado vale para os "
            "10% de aptos que declararam. Afetadas = linhas absorvidas pela reagregação.",
@@ -139,10 +131,11 @@ TEXTOS = {
           "Código 0 em gênero, estado civil e escolaridade e faixa -3 viram nulo no cd_*; o ds_* recebe o rótulo "
           "único NÃO INFORMADO. As linhas ficam nos totais e saem das análises por perfil. Afetadas = células de "
           "código anuladas, sobre as células das quatro dimensões.",
-          "O código 0 não consta no LEIAME e a faixa -3 é idade inválida. Somam no máximo 0,065% dos aptos por ano. "
-          "Viés: esses eleitores se abstêm muito mais que os demais (38% a 59% no 1º turno, contra 20% a 23%), então "
-          "as taxas por gênero, estado civil, escolaridade e idade descrevem os cadastros completos e ficam um pouco "
-          "abaixo da taxa geral. Pelo tamanho do grupo, a diferença é de no máximo 0,02 ponto percentual.",
+          "O código 0 não consta no LEIAME e a faixa -3 é idade inválida. Na Parte 1 (2018–2024), somam no máximo "
+          "0,065% dos aptos por ano. Viés: esses eleitores se abstêm muito mais que os demais (38% a 59% no 1º turno "
+          "na Parte 1, contra 20% a 23%), então as taxas por gênero, estado civil, escolaridade e idade descrevem os "
+          "cadastros completos e ficam um pouco abaixo da taxa geral. Pelo tamanho do grupo, a diferença é de no "
+          "máximo 0,02 ponto percentual na Parte 1.",
           "celulas"),
     "6": ("#6 Abstenção muito alta nas faixas mais velhas (cadastro desatualizado?)",
           "Manter os dados oficiais e criar grupo_idade (16–17, 18–69, 70+) e faixa_etaria_agrupada. Afetadas = "
@@ -179,33 +172,35 @@ TEXTOS = {
            "Passar os ds_* para maiúsculas e tirar espaços extras. Junções só por código. Afetadas = células de "
            "rótulo alteradas, sobre as células de todas as colunas ds_*.",
            "A faixa etária vinha em minúsculas (\"16 anos\") e as colunas de 2024 misturavam caixa. "
-           "Há 5.751 códigos de município para 5.466 nomes, então juntar por nome trocaria homônimos.",
+           "Há 5.751 códigos de município para 5.466 nomes na Parte 1 (2018–2024), então juntar por nome trocaria homônimos.",
            "celulas"),
     "11": ("#11 Municípios com abstenção extrema",
            "Não remover. A marca outlier_iqr é por município e ano, no 1º turno, e não cabe no grão da silver (célula de perfil): calculada na camada gold.",
-           "A EDA achou 21, 4, 63 e 22 outliers pelo IQR, concentrados no Jequitinhonha (MG) e no interior do AM. "
+           "A EDA (Parte 1, 2018–2024) achou 21, 4, 63 e 22 outliers pelo IQR, concentrados no Jequitinhonha (MG) e no interior do AM. "
            "São casos reais (emigração, distância) e o objeto da análise. Nenhuma linha muda nesta etapa.",
            "linhas"),
     "12": ("#12 Combinações implausíveis de perfil",
            "Manter e marcar perfil_implausivel (16–17 anos com superior completo). A escolaridade não é corrigida.",
-           "A EDA contou 246, 128, 1.074 e 159 linhas. Não há fonte para corrigir o valor e o peso nas taxas é pequeno. "
-           "Afetadas = linhas marcadas.",
+           "Na EDA da Parte 1 (2018–2024) foram contadas 246, 128, 1.074 e 159 linhas. Não há fonte para corrigir o "
+           "valor e o peso nas taxas é pequeno. Afetadas = linhas marcadas.",
            "linhas"),
     "13": ("#13 Variáveis do IBGE de fontes diferentes",
            "Guardar fonte_populacao e ano_pib em cada linha integrada. Usar log10 e Spearman nas correlações. "
            "Afetadas = linhas com população do Censo ou PIB de outro ano (nenhum valor muda).",
-           "A população de 2022 vem do Censo e a dos outros anos da estimativa; o PIB de 2024 é o de 2023. "
-           "O PIB per capita chega a R$ 842 mil, com distribuição muito assimétrica.",
+           "A população de 2022 vem do Censo e a dos outros anos da estimativa; o PIB de 2024 é o de 2023. Em 2012, "
+           "5 municípios instalados em 2013 (1504752, 4212650, 4220000, 4314548 e 5006275; 2.666 linhas) ficam com "
+           "PIB nulo por não constarem na tabela SIDRA 5938 de 2012. O PIB per capita chega a R$ 842 mil na Parte 1 "
+           "(2018–2024), com distribuição muito assimétrica.",
            "linhas"),
     "facultativo": ("(derivação) voto_facultativo sem idade ou escolaridade",
                     "voto_facultativo = 16–17 anos, 70 anos ou mais ou analfabeto (CF, art. 14, § 1º, II). Fica nulo "
                     "quando a idade ou a escolaridade é desconhecida e a regra não decide. Afetadas = linhas com "
                     "voto_facultativo nulo.",
-                    "São 11 mil a 34 mil aptos por ano (0,007% a 0,023%), quase todos com escolaridade não informada. "
-                    "O TSE conta todos como obrigatórios. Viés: um analfabeto sem escolaridade registrada seria "
-                    "facultativo e entra como obrigatório na conta do TSE, o que subestima um pouco os facultativos. "
-                    "O grupo se abstém de 15% a 19%, perto dos obrigatórios, e somá-lo a eles não muda a taxa dos "
-                    "obrigatórios na segunda casa decimal.",
+                    "Na Parte 1 (2018–2024), são 11 mil a 34 mil aptos por ano (0,007% a 0,023%), quase todos com "
+                    "escolaridade não informada. O TSE conta todos como obrigatórios. Viés: um analfabeto sem "
+                    "escolaridade registrada seria facultativo e entra como obrigatório na conta do TSE, o que "
+                    "subestima um pouco os facultativos. Na Parte 1, o grupo se abstém de 15% a 19%, perto dos "
+                    "obrigatórios, e somá-lo a eles não muda a taxa dos obrigatórios na segunda casa decimal.",
                     "linhas"),
     "mes_ano": ("(derivação) Mês e ano da eleição",
                 "Criar data_turno (data oficial de cada turno no calendário do TSE) e mes_ano (AAAA-MM). Afetadas = 0: "
@@ -226,12 +221,14 @@ TEXTOS = {
                      "Regra contábil do arquivo. A EDA não achou nenhuma violação, e a marca confirma isso na silver.",
                      "linhas"),
     "layout_antigo": ("(extensão) Anos 2012–2016 e compatibilidade de leiaute",
-                      "Conferir o leiaute de 2012, 2014 e 2016 contra 2018–2024 e aceitar colunas novas ausentes ou "
-                      "nulas sem erro. Afetadas = linhas de 2012–2016 incorporadas à silver (nenhuma linha removida).",
+                      "Conferir o leiaute de 2012, 2014 e 2016 contra 2018–2024 e manter nulos de PIB quando ausentes "
+                      "no IBGE. Afetadas = linhas de 2012–2016 incorporadas à silver (nenhuma linha removida).",
                       "O TSE republicou 2012, 2014 e 2016 em 30/04/2025 com as mesmas 43 colunas, codificação "
                       "latin-1, separador ';' e sentinelas (0, -1 e -3) de 2018–2024. Em 2012 as colunas de TTE vêm "
-                      "zeradas e em 2014 DF e ZZ já vêm em CSVs próprios no ZIP. O pipeline também aceita leiautes "
-                      "antigos sem as colunas de 2024 ou com colunas qt_* nulas.",
+                      "zeradas e 5 municípios instalados em 2013 (IBGE 1504752, 4212650, 4220000, 4314548 e 5006275; "
+                      "2.666 linhas) ficam com PIB nulo por ausência na SIDRA 5938 de 2012 (com população preenchida). "
+                      "Em 2014 DF e ZZ já vêm em CSVs próprios no ZIP. Como proteção, o pipeline também tolera "
+                      "colunas novas ausentes ou qt_* nulas.",
                       "linhas"),
 }
 
@@ -443,6 +440,15 @@ def remover_perfil_2024(df: pd.DataFrame, log: LogLimpeza) -> pd.DataFrame:
     return r
 
 
+def tipo_eleicao(ano: int) -> str:
+    """Classifica a eleição pelo ano: 'geral' (2014, 2018, 2022) ou 'municipal' (2012, 2016, 2020, 2024)."""
+    if ano % 4 == 2:
+        return "geral"
+    if ano % 4 == 0:
+        return "municipal"
+    raise ValueError(f"ano sem eleição ordinária: {ano}")
+
+
 def _idade_inicial(faixa: pd.Series) -> pd.Series:
     return pd.to_numeric(faixa, errors="coerce").astype("Int16") // 100
 
@@ -624,7 +630,6 @@ def limpar_particao(bronze: pd.DataFrame, log: LogLimpeza) -> pd.DataFrame:
     log._texto("facultativo", n, n, int(df["voto_facultativo"].isna().sum()))
     log._texto("11", n, n, 0)
     log._texto("taxa_100k", n, n, 0)
-    log._texto("layout_antigo", n, n, int((pd.to_numeric(df["ano"]) < 2018).sum()))
     df = marcar_inconsistentes(df, log)
     return integrar_ibge(df, log)
 
@@ -634,7 +639,7 @@ def _particoes_bronze(raiz: Path) -> list[tuple[int, str]]:
                   for a in Path(raiz).glob("ano=*") for u in a.glob("SG_UF=*"))
 
 
-def construir_silver(anos: list[int] = ANOS, log: LogLimpeza | None = None, raiz_bronze: Path | None = None,
+def construir_silver(anos: list[int] = ANOS_ETAPA1, log: LogLimpeza | None = None, raiz_bronze: Path | None = None,
                      destino: Path = SILVER_TSE, verbose: bool = True) -> LogLimpeza:
     """Roda `limpar_particao` em cada ano × UF da bronze e grava a silver.
 
@@ -646,6 +651,7 @@ def construir_silver(anos: list[int] = ANOS, log: LogLimpeza | None = None, raiz
     dataset = ler_bronze(raiz_bronze)
     colunas = [c for c in dataset.schema.names]
     particoes = [(a, u) for a, u in _particoes_bronze(raiz_bronze) if a in anos]
+    total_gravadas, gravadas_antigas = 0, 0
     for ano in sorted({a for a, _ in particoes}):
         shutil.rmtree(Path(destino) / f"ano={ano}", ignore_errors=True)
         t0, lidas, gravadas = time.time(), 0, 0
@@ -655,8 +661,13 @@ def construir_silver(anos: list[int] = ANOS, log: LogLimpeza | None = None, raiz
             lidas += len(bronze)
             gravadas += salvar_silver(limpar_particao(bronze, log), destino)
             del bronze
+        total_gravadas += gravadas
+        if ano < 2018:
+            gravadas_antigas += gravadas
         if verbose:
             print(f"{ano}: {lidas:,} linhas bronze -> {gravadas:,} silver ({time.time() - t0:.0f} s)")
+    if gravadas_antigas:
+        log._texto("layout_antigo", total_gravadas, total_gravadas, gravadas_antigas)
     METADADOS_PATH.parent.mkdir(parents=True, exist_ok=True)
     anteriores = json.loads(METADADOS_PATH.read_text(encoding="utf-8")) if METADADOS_PATH.exists() else {}
     anteriores.update({str(a): {k: sorted(v) for k, v in m.items()} for a, m in log.metadados.items()})
@@ -677,8 +688,15 @@ def _sql_lista(valores) -> str:
     return ", ".join("'" + v.replace("'", "''") + "'" for v in sorted(valores))
 
 
+def _caminhos_relatorios(sufixo: str | None = None) -> tuple[Path, Path]:
+    if not sufixo:
+        return LOG_PATH, AUSENTES_PATH
+    suf = sufixo.lstrip("_")
+    return REPORTS / f"log_limpeza_{suf}.csv", REPORTS / f"ausentes_antes_depois_{suf}.csv"
+
+
 def ausentes_antes_depois(raiz_bronze: Path | None = None, raiz_silver: Path = SILVER_TSE,
-                          path: Path | None = AUSENTES_PATH) -> pd.DataFrame:
+                          path: Path | None = AUSENTES_PATH, anos: list[int] | None = None) -> pd.DataFrame:
     """% de linhas ausentes por coluna na bronze (nulo ou sentinela) e na silver (nulo ou
     NÃO INFORMADO). Coluna removida na silver: pct_ausente_depois vazio; coluna nova: antes vazio."""
     from src.coleta import PARQUET
@@ -687,11 +705,12 @@ def ausentes_antes_depois(raiz_bronze: Path | None = None, raiz_silver: Path = S
     con.execute("SET enable_progress_bar = false")
     bronze = f"read_parquet('{(Path(raiz_bronze) / '**' / '*.parquet').as_posix()}', hive_partitioning = true, union_by_name = true)"
     silver = f"read_parquet('{(Path(raiz_silver) / '**' / '*.parquet').as_posix()}', hive_partitioning = true)"
+    filtro = f" WHERE ano IN ({', '.join(str(int(a)) for a in anos)})" if anos else ""
 
     def medir(fonte: str, regra) -> pd.Series:
         cols = [c for c in con.sql(f"DESCRIBE SELECT * FROM {fonte}").df()["column_name"]]
         exprs = [f'avg(CASE WHEN {regra(c)} THEN 100.0 ELSE 0 END) AS "{c}"' for c in cols]
-        return con.sql(f"SELECT {', '.join(exprs)} FROM {fonte}").df().iloc[0]
+        return con.sql(f"SELECT {', '.join(exprs)} FROM {fonte}{filtro}").df().iloc[0]
 
     def regra_bronze(c: str) -> str:
         nome = padronizar_colunas(pd.DataFrame(columns=[c])).columns[0]
@@ -718,17 +737,53 @@ def ausentes_antes_depois(raiz_bronze: Path | None = None, raiz_silver: Path = S
     return r
 
 
+def gerar_referencia_silver(raiz_silver: Path = SILVER_TSE, path: Path | None = REFERENCIA_PATH,
+                            anos: list[int] | None = None) -> pd.DataFrame:
+    """Agrega a silver local por ano × UF para validar a silver PySpark da Etapa 2."""
+    con = duckdb.connect()
+    con.execute("SET enable_progress_bar = false")
+    silver = f"read_parquet('{(Path(raiz_silver) / '**' / '*.parquet').as_posix()}', hive_partitioning = true)"
+    filtro = f"WHERE ano IN ({', '.join(str(int(a)) for a in anos)})" if anos else ""
+    ref = con.sql(f"""
+        SELECT CAST(ano AS INTEGER) AS ano,
+               CAST(sg_uf AS VARCHAR) AS sg_uf,
+               CAST(count(*) AS BIGINT) AS linhas,
+               CAST(sum(qt_aptos) AS BIGINT) AS qt_aptos,
+               CAST(sum(qt_comparecimento) AS BIGINT) AS qt_comparecimento,
+               CAST(sum(qt_abstencao) AS BIGINT) AS qt_abstencao
+        FROM {silver}
+        {filtro}
+        GROUP BY ano, sg_uf
+        ORDER BY ano, sg_uf
+    """).df()
+    if path is not None:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        ref.to_csv(path, index=False, encoding="utf-8")
+    return ref
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Constrói a camada silver do TSE e o log de limpeza")
-    p.add_argument("--anos", type=int, nargs="+", default=ANOS)
+    p.add_argument("--anos", type=int, nargs="+", default=None,
+                   help="anos a processar (padrão: 2018–2024 da Parte 1; com --referencia, todos na silver)")
+    p.add_argument("--sufixo-relatorios", default=None,
+                   help="sufixo para salvar log_limpeza_<sufixo>.csv e ausentes_antes_depois_<sufixo>.csv")
+    p.add_argument("--referencia", action="store_true",
+                   help="gera reports/referencia_silver_pandas.csv a partir da silver local e encerra")
     args = p.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):  # console do Windows (cp1252) não imprime "→"
         sys.stdout.reconfigure(encoding="utf-8")
+    if args.referencia:
+        ref = gerar_referencia_silver(anos=args.anos)
+        print(f"referencia: {len(ref)} linhas ({ref['linhas'].sum():,} células) -> {REFERENCIA_PATH}")
+        return
+    anos = args.anos if args.anos is not None else ANOS_ETAPA1
+    log_path, aus_path = _caminhos_relatorios(args.sufixo_relatorios)
     t0 = time.time()
-    log = construir_silver(args.anos)
-    log.salvar()
+    log = construir_silver(anos)
+    log.salvar(log_path)
     print(log.tabela()[["problema", "linhas_antes", "linhas_depois", "linhas_afetadas"]].to_string())
-    print(ausentes_antes_depois().to_string())
+    print(ausentes_antes_depois(path=aus_path, anos=anos).to_string())
     print(f"total: {time.time() - t0:.0f} s")
 
 

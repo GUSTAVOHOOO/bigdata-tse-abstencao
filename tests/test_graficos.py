@@ -45,3 +45,10 @@ def test_etapas_de_linhas_fecham_bronze_menos_etapas_igual_a_silver():
     log_ruim.loc[1, ["linhas_antes", "linhas_depois"]] = [950, 700]
     with pytest.raises(AssertionError):
         gr.etapas_de_linhas(log_ruim)
+
+
+def test_rotulo_eleicao_usa_tipo_eleicao():
+    assert gr.rotulo_eleicao(2012) == "2012\nmunicipal"
+    assert gr.rotulo_eleicao(2014) == "2014\ngeral"
+    assert gr.rotulo_eleicao(2016) == "2016\nmunicipal"
+    assert gr.rotulo_eleicao(2018) == "2018\ngeral"

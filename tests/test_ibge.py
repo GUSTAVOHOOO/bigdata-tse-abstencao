@@ -181,3 +181,15 @@ def test_pib_anos_antigos_e_2023_para_2024():
     assert por_ano.loc[2014, "ano_eleicao"] == 2014 and por_ano.loc[2014, "pib_per_capita"] == 2000.0
     assert por_ano.loc[2016, "ano_eleicao"] == 2016 and por_ano.loc[2016, "pib_per_capita"] == 2000.0
     assert por_ano.loc[2023, "ano_eleicao"] == 2024 and por_ano.loc[2023, "pib_per_capita"] == 2000.0
+
+
+def test_ano_origem_falha_quando_anterior_aos_disponiveis():
+    with pytest.raises(ValueError, match="anterior"):
+        ibge._ano_origem(2012, [2018, 2020, 2022, 2024])
+    rotas = {
+        "/t/6579/": [CABECALHO_SIDRA, {"V": "100", "D1C": "1100015", "D3C": "2018"}],
+        "/t/4709/": [CABECALHO_SIDRA, {"V": "110", "D1C": "1100015", "D3C": "2022"}],
+    }
+    with patch("src.ibge.requests.get", side_effect=_fake_get(rotas)):
+        with pytest.raises(ValueError, match="anterior"):
+            ibge.populacao_municipios([2012])

@@ -59,7 +59,7 @@ Os comandos abaixo usam o Git Bash no Windows, onde o Python do ambiente fica em
 2. Baixar o TSE e gerar a bronze em Parquet, mais o benchmark CSV × Parquet:
 
    ```bash
-   .venv/Scripts/python.exe src/coleta.py              # os quatro anos; ou --anos 2024
+   .venv/Scripts/python.exe src/coleta.py --anos 2018 2020 2022 2024  # Parte 1 (4 anos); sem --anos baixa 2012–2024
    .venv/Scripts/python.exe src/coleta.py --benchmark
    ```
 
@@ -69,11 +69,12 @@ Os comandos abaixo usam o Git Bash no Windows, onde o Python do ambiente fica em
    .venv/Scripts/python.exe src/ibge.py
    ```
 
-4. Construir a silver e o log de limpeza, depois a gold e as figuras:
+4. Construir a silver e o log de limpeza da Parte 1 (padrão: `ANOS_ETAPA1 = 2018–2024`), depois a gold e as figuras:
 
    ```bash
-   .venv/Scripts/python.exe src/limpeza.py             # os quatro anos; ou --anos 2024
-   .venv/Scripts/python.exe src/agregacao.py
+   .venv/Scripts/python.exe src/limpeza.py             # Parte 1 (2018–2024); para 7 anos use --anos 2012 2014 2016 2018 2020 2022 2024 --sufixo-relatorios 7anos
+   .venv/Scripts/python.exe src/limpeza.py --referencia  # gera reports/referencia_silver_pandas.csv (validação da Etapa 2)
+   .venv/Scripts/python.exe src/agregacao.py           # Parte 1 (2018–2024)
    .venv/Scripts/python.exe src/graficos.py
    ```
 

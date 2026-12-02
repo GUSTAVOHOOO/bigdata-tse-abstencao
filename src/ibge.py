@@ -78,9 +78,14 @@ def _gerar_populacao_base() -> pd.DataFrame:
 
 
 def _ano_origem(ano: int, disponiveis: list[int]) -> int:
-    """Ultimo ano disponivel ate 'ano'; se nao houver, o primeiro depois dele."""
+    """Ultimo ano disponivel ate 'ano'; falha se 'ano' for anterior a todos os disponiveis."""
     anteriores = [a for a in disponiveis if a <= ano]
-    return max(anteriores) if anteriores else min(disponiveis)
+    if not anteriores:
+        raise ValueError(
+            f"Ano {ano} anterior a todos os anos disponiveis no cache IBGE ({disponiveis}). "
+            "Rode src/ibge.py --forcar para atualizar o cache."
+        )
+    return max(anteriores)
 
 
 def populacao_municipios(anos: list[int] = ANOS) -> pd.DataFrame:
@@ -111,7 +116,8 @@ def calcular_pib_per_capita(pib_mil_reais, populacao):
 
 def _gerar_pib() -> pd.DataFrame:
     pib = _sidra_valores(URL_PIB).rename(columns={"valor": "pib_mil_reais"})
-    populacao = populacao_municipios(ANOS_PIB)[["cd_municipio_ibge", "ano", "populacao"]]
+    anos_pib = sorted(int(a) for a in pib["ano"].unique()) or ANOS_PIB
+    populacao = populacao_municipios(anos_pib)[["cd_municipio_ibge", "ano", "populacao"]]
     df = pib.merge(populacao, on=["cd_municipio_ibge", "ano"], how="left")
     df["pib_per_capita"] = calcular_pib_per_capita(df["pib_mil_reais"],
                                                    df["populacao"].astype("float64"))

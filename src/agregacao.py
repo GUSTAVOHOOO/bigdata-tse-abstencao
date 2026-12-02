@@ -9,6 +9,7 @@ Execução (gera as quatro tabelas em data/gold/):
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ import duckdb  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src.config import GOLD, SILVER  # noqa: E402
+from src.config import ANOS_ETAPA1, GOLD, SILVER  # noqa: E402
 
 SILVER_TSE_GLOB = (SILVER / "tse" / "**" / "*.parquet").as_posix()
 NAO_INFORMADO = "NÃO INFORMADO"
@@ -134,9 +135,17 @@ def _consultar(sql: str) -> pd.DataFrame:
     return duckdb.sql(sql).df()
 
 
-def _silver(colunas: str, filtro: str = "TRUE") -> str:
+def _filtro_anos(anos: list[int] | None) -> str:
+    if not anos:
+        return "TRUE"
+    lista = ", ".join(str(int(a)) for a in anos)
+    return f"ano IN ({lista})"
+
+
+def _silver(colunas: str, filtro: str = "TRUE", anos: list[int] | None = ANOS_ETAPA1) -> str:
+    cond = f"({filtro}) AND {_filtro_anos(anos)}" if anos else filtro
     return (f"SELECT {colunas} FROM read_parquet('{SILVER_TSE_GLOB}', hive_partitioning = true) "
-            f"WHERE {filtro} GROUP BY ALL")
+            f"WHERE {cond} GROUP BY ALL")
 
 
 def _salvar(df: pd.DataFrame, nome: str) -> pd.DataFrame:
@@ -145,7 +154,7 @@ def _salvar(df: pd.DataFrame, nome: str) -> pd.DataFrame:
     return df
 
 
-def gold_municipio_ano() -> pd.DataFrame:
+def gold_municipio_ano(anos: list[int] | None = ANOS_ETAPA1) -> pd.DataFrame:
     sql = f"""
         SELECT ano, nr_turno, sg_uf, cd_municipio,
                ANY_VALUE(cd_municipio_ibge) AS cd_municipio_ibge,
@@ -163,37 +172,40 @@ def gold_municipio_ano() -> pd.DataFrame:
                SUM(qt_aptos) FILTER (WHERE ds_grau_escolaridade = '{ESCOLARIDADE_SUPERIOR}')
                    AS aptos_superior
         FROM read_parquet('{SILVER_TSE_GLOB}', hive_partitioning = true)
-        WHERE nr_turno = 1
+        WHERE nr_turno = 1 AND {_filtro_anos(anos)}
         GROUP BY ALL
     """
     df = _calc_municipio_ano(_consultar(sql))
     return _salvar(df, "municipio_ano.parquet")
 
 
-def gold_uf_ano() -> pd.DataFrame:
+def gold_uf_ano(anos: list[int] | None = ANOS_ETAPA1) -> pd.DataFrame:
     df = _calc_uf_ano(_consultar(_silver(
         "ano, nr_turno, sg_uf, nm_regiao, tipo_eleicao, exterior, "
         "SUM(qt_aptos) AS qt_aptos, SUM(qt_abstencao) AS qt_abstencao",
-        "nr_turno = 1")))
+        "nr_turno = 1", anos=anos)))
     return _salvar(df, "uf_ano.parquet")
 
 
-def gold_perfil_ano() -> pd.DataFrame:
+def gold_perfil_ano(anos: list[int] | None = ANOS_ETAPA1) -> pd.DataFrame:
     colunas = ("ano, nr_turno, faixa_etaria_agrupada, grupo_idade, ds_grau_escolaridade, "
                "ds_genero, exterior, SUM(qt_aptos) AS qt_aptos, SUM(qt_abstencao) AS qt_abstencao")
-    df = _calc_perfil_ano(_consultar(_silver(colunas, "nr_turno = 1")))
+    df = _calc_perfil_ano(_consultar(_silver(colunas, "nr_turno = 1", anos=anos)))
     return _salvar(df, "perfil_ano.parquet")
 
 
-def gold_turnos() -> pd.DataFrame:
+def gold_turnos(anos: list[int] | None = ANOS_ETAPA1) -> pd.DataFrame:
     colunas = ("ano, nr_turno, sg_uf, cd_municipio, ANY_VALUE(tipo_eleicao) AS tipo_eleicao, "
                "ANY_VALUE(tem_2o_turno) AS tem_2o_turno, ANY_VALUE(exterior) AS exterior, "
                "SUM(qt_aptos) AS qt_aptos, SUM(qt_abstencao) AS qt_abstencao")
-    df = _calc_turnos(_consultar(_silver(colunas)))
+    df = _calc_turnos(_consultar(_silver(colunas, anos=anos)))
     return _salvar(df, "turnos.parquet")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description="Constrói a camada gold da Etapa 1 (padrão: 2018–2024)")
+    p.add_argument("--anos", type=int, nargs="+", default=ANOS_ETAPA1)
+    args = p.parse_args(argv)
     geracao = {
         "municipio_ano": gold_municipio_ano,
         "uf_ano": gold_uf_ano,
@@ -201,7 +213,7 @@ def main() -> None:
         "turnos": gold_turnos,
     }
     for nome, gerar in geracao.items():
-        df = gerar()
+        df = gerar(anos=args.anos)
         print(f"{nome}: {len(df):,} linhas -> {GOLD / (nome + '.parquet')}")
 
 
