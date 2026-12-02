@@ -29,6 +29,12 @@ def _aloca_demais() -> int:
     return len(bloco)
 
 
+def _morre_sem_avisar() -> int:
+    import os
+
+    os._exit(3)  # sai sem enviar resposta e sem estourar memória
+
+
 def _linha(**extra) -> dict:
     base = {
         "experimento": "E0",
@@ -121,3 +127,21 @@ def test_cargas_equivalentes(arquivo, tmp_path):
     t1 = bruto[bruto["NR_TURNO"] == "1"]
     assert a["qt_aptos"].sum() == t1["QT_APTOS"].astype("int64").sum()
     assert a["qt_abstencao"].sum() == t1["QT_ABSTENCAO"].astype("int64").sum()
+
+
+def test_morte_sem_resposta_so_e_falha_de_memoria_se_for_oom():
+    assert medicao.morte_por_memoria(-9, 100, None)  # SIGKILL (OOM killer)
+    assert medicao.morte_por_memoria(0xC0000017, 100, None)  # STATUS_NO_MEMORY do Windows
+    assert medicao.morte_por_memoria(1, 950, 1000)  # RSS já a 90% do teto
+    assert not medicao.morte_por_memoria(3, 100, 1000)  # saída qualquer com pouca memória
+    assert not medicao.morte_por_memoria(3, 100, None)
+
+
+def test_medir_filho_que_morre_sem_avisar_nao_vira_falha_de_memoria():
+    with pytest.raises(RuntimeError, match="morreu sem resposta"):
+        medicao.medir(_morre_sem_avisar, timeout_s=60, limite_mem_mb=4096)
+
+
+def test_medir_na_thread_devolve_tempo_e_linhas():
+    m = medicao.medir(_devolve_linhas, timeout_s=60, isolado=False)
+    assert isinstance(m.tempo_s, float) and m.linhas == 42

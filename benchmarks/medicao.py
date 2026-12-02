@@ -120,6 +120,19 @@ def medir(
     return _medir_isolado(fn, timeout_s, limite_mem_mb) if isolado else _medir_na_thread(fn, timeout_s, limite_mem_mb, cancelar)
 
 
+# Códigos de saída que indicam falta de memória: SIGKILL do OOM killer no Linux (-9 no multiprocessing, 137 no shell) e,
+# no Windows, STATUS_NO_MEMORY (0xC0000017) e STATUS_COMMITMENT_LIMIT (0xC000012D).
+CODIGOS_OOM = {-9, 137, 0xC0000017, 0xC000012D}
+
+
+def morte_por_memoria(exitcode: int | None, pico_rss_mb: float, limite_mem_mb: float | None) -> bool:
+    """Um filho que morreu sem avisar só conta como `falha_memoria` se o código de saída for o de falta de
+    memória ou se o RSS medido já estava a 90% do teto configurado."""
+    if exitcode is not None and (exitcode in CODIGOS_OOM or (exitcode & 0xFFFFFFFF) in CODIGOS_OOM):
+        return True
+    return limite_mem_mb is not None and pico_rss_mb >= 0.9 * limite_mem_mb
+
+
 def _medir_isolado(fn, timeout_s: int, limite_mem_mb: float | None) -> Medicao:
     ctx = mp.get_context("spawn")
     recebe, envio = ctx.Pipe(duplex=False)
@@ -148,8 +161,13 @@ def _medir_isolado(fn, timeout_s: int, limite_mem_mb: float | None) -> Medicao:
     recebe.close()
     if rotulo:
         return _medicao_final(rotulo, am, inicio)
-    if mensagem is None:  # o processo morreu sem avisar: o sistema o encerrou (falta de memória)
-        return _medicao_final(FALHA_MEMORIA, am, inicio, detalhe=f"processo encerrado sem resposta (código {proc.exitcode})")
+    if mensagem is None:  # o processo morreu sem avisar
+        if morte_por_memoria(proc.exitcode, am.pico_rss / 2**20, limite_mem_mb):
+            return _medicao_final(FALHA_MEMORIA, am, inicio, detalhe=f"processo encerrado sem resposta, compatível com falta de memória (código {proc.exitcode})")
+        raise RuntimeError(
+            f"o processo medido morreu sem resposta (código {proc.exitcode}, pico de RSS {am.pico_rss / 2**20:.0f} MB) "
+            "e nada indica falta de memória: isso é um erro, não um resultado de benchmark"
+        )
     estado, tempo, extra = mensagem
     if estado == "ok":
         return _medicao_final(tempo, am, inicio, linhas=extra)

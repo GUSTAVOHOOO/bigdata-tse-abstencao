@@ -608,6 +608,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("experimento", help="E1 … E12, ou 'verificar-e1'")
     p.add_argument("--repeticoes", type=int, default=5)
     p.add_argument("--tecnologias", help="E1/E9–E10: lista separada por vírgula")
+    p.add_argument("--conjunto", choices=["todas", "agregadas", "seletivas"], help="E11: quais consultas medir (padrão: todas)")
     p.add_argument("--fracoes", help="E1: lista separada por vírgula (padrão 0.1,0.25,0.5,1.0)")
     args = p.parse_args(argv)
     if args.experimento == "verificar-e1":
@@ -619,6 +620,8 @@ def main(argv: list[str] | None = None) -> None:
     kw: dict = {}
     if args.tecnologias:
         kw["tecnologias"] = args.tecnologias.split(",")
+    if args.conjunto:
+        kw["conjunto"] = args.conjunto
     if args.fracoes:
         kw["fracoes"] = [float(x) for x in args.fracoes.split(",")]
     rodar(args.experimento, args.repeticoes, **kw)

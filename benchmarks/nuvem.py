@@ -115,6 +115,95 @@ def _consultas_sql() -> dict[str, str]:
     return carregar()
 
 
+# Consultas seletivas do E11 (filtram poucas linhas): a série de um município, ano × UF, o filtro de ano do painel
+# e ano × faixa etária. C1–C10 agregam quase toda a fato e por isso nunca usam índice.
+SELETIVAS_PG: dict[str, str] = {
+    "S1": """SELECT f.sk_faixa_etaria, SUM(f.qt_aptos)::bigint AS qt_aptos, SUM(f.qt_abstencao)::bigint AS qt_abstencao
+FROM dw.fato_recorte f JOIN dw.dim_local l ON f.sk_local = l.sk_local
+WHERE f.ano = 2022 AND l.sg_uf = 'SP' GROUP BY f.sk_faixa_etaria""",
+    "S2": """SELECT f.nr_zona, SUM(f.qt_aptos)::bigint AS qt_aptos, SUM(f.qt_abstencao)::bigint AS qt_abstencao
+FROM dw.fato_recorte f WHERE f.ano = 2012 GROUP BY f.nr_zona""",
+    "S3": """SELECT l.sg_uf, SUM(f.qt_aptos)::bigint AS qt_aptos, SUM(f.qt_abstencao)::bigint AS qt_abstencao
+FROM dw.fato_recorte f JOIN dw.dim_faixa_etaria d ON f.sk_faixa_etaria = d.sk_faixa_etaria
+JOIN dw.dim_local l ON f.sk_local = l.sk_local
+WHERE f.ano = 2022 AND d.ds_faixa_etaria = '55 A 59 ANOS' GROUP BY l.sg_uf""",
+    "S4": """SELECT f.ano, SUM(f.qt_aptos)::bigint AS qt_aptos, SUM(f.qt_abstencao)::bigint AS qt_abstencao
+FROM dw.fato_recorte f
+WHERE f.sk_local = (SELECT sk_local FROM dw.dim_local WHERE nm_municipio = 'SANTOS' AND sg_uf = 'SP') GROUP BY f.ano""",
+}
+
+
+def _grupo(chave: str) -> list[dict]:
+    return [{"$group": {"_id": chave, "qt_aptos": {"$sum": "$qt.aptos"}, "qt_abstencao": {"$sum": "$qt.abstencao"}}}]
+
+
+# S4 (município) fica só no Postgres: o Mongo não tem índice por município.
+SELETIVAS_MONGO: dict[str, list[dict]] = {
+    "S1": [{"$match": {"tempo.ano": 2022, "local.uf": "SP"}}, *_grupo("$perfil.faixa")],
+    "S2": [{"$match": {"tempo.ano": 2012}}, *_grupo("$local.zona")],
+    "S3": [{"$match": {"tempo.ano": 2022, "perfil.faixa": "55 A 59 ANOS"}}, *_grupo("$local.uf")],
+}
+
+
+def _plano_pg(conn, sql: str) -> str:
+    return "\n".join(l[0] for l in conn.execute("explain " + sql).fetchall())
+
+
+def usa_indice_pg(conn, sql: str) -> bool:
+    """O plano do Postgres lê a fato por um índice dela (Index Scan, Index Only Scan ou Bitmap Index Scan)?"""
+    return bool(re.search(r"Index (?:Only )?Scan using fato_recorte_\w+_idx|Bitmap Index Scan on fato_recorte_\w+_idx", _plano_pg(conn, sql)))
+
+
+def _winning_plan(obj):
+    if isinstance(obj, dict):
+        if "winningPlan" in obj:
+            return obj["winningPlan"]
+        for v in obj.values():
+            achado = _winning_plan(v)
+            if achado is not None:
+                return achado
+    elif isinstance(obj, list):
+        for v in obj:
+            achado = _winning_plan(v)
+            if achado is not None:
+                return achado
+    return None
+
+
+def _explain_mongo(db, pipeline: list[dict], verbosity: str = "queryPlanner") -> dict:
+    from mongodb import pipelines
+
+    return pipelines._sem_conexao(
+        db.command({"explain": {"aggregate": pipelines.FATO, "pipeline": pipeline, "cursor": {}, "allowDiskUse": True}, "verbosity": verbosity})
+    )
+
+
+def usa_indice_mongo(db, pipeline: list[dict]) -> bool:
+    """O plano vencedor do Mongo tem um IXSCAN?"""
+    from mongodb import pipelines
+
+    return "IXSCAN" in pipelines.estagios(_winning_plan(_explain_mongo(db, pipeline)))
+
+
+def _pipeline_mongo(cid: str) -> list[dict]:
+    from mongodb import pipelines
+
+    return SELETIVAS_MONGO[cid] if cid in SELETIVAS_MONGO else pipelines.PIPELINES[cid]({})
+
+
+def _executar_mongo(db, cid: str) -> int:
+    from mongodb import pipelines
+
+    if cid in SELETIVAS_MONGO:
+        return len(list(db[pipelines.FATO].aggregate(SELETIVAS_MONGO[cid], allowDiskUse=True)))
+    return len(pipelines.executar(db, cid))
+
+
+def _tempo_servidor_mongo_pipeline(db, cid: str) -> float | None:
+    tempos = _procurar(_explain_mongo(db, _pipeline_mongo(cid), "executionStats"), "executionTimeMillis")
+    return float(max(tempos)) if tempos else None
+
+
 # --------------------------------------------------------------------------------------------------
 # E9 — C1 a C10 em Spark SQL, Supabase e MongoDB (com a latência de rede)
 # --------------------------------------------------------------------------------------------------
@@ -247,42 +336,71 @@ def recriar_indices_mongo(db, indices: dict) -> None:
                 db[c].create_index([tuple(par) for par in info["key"]], name=nome, **info["opcoes"])
 
 
-def _medir_estado_e11(repeticoes: int, estado_indices: str, tecnologias: list[str]) -> None:
+def _medir_estado_e11(repeticoes: int, estado_indices: str, tecnologias: list[str], conjunto: str = "todas") -> None:
+    """Mede as consultas do `conjunto` ("todas" = C1–C10 e S1–S4, "agregadas" = C1–C10, "seletivas" = S1–S4).
+
+    Nas seletivas, confere o plano antes de medir: com índices o plano precisa usar um índice da fato, sem eles não pode.
+    """
     from mongodb import pipelines
 
+    com = estado_indices == "com_indices"
     if "supabase" in tecnologias:
-        for cid, sql in _consultas_sql().items():
+        consultas = {}
+        if conjunto in ("todas", "agregadas"):
+            consultas.update(_consultas_sql())
+        if conjunto in ("todas", "seletivas"):
+            consultas.update(SELETIVAS_PG)
+        for cid, sql in consultas.items():
             conn = pg()
             try:
+                if cid in SELETIVAS_PG:
+                    usa = usa_indice_pg(conn, sql)
+                    if usa != com:
+                        raise RuntimeError(f"E11 supabase {cid} {estado_indices}: o plano {'não ' if com else ''}usa índice da fato; revise a consulta")
+                    ex.log(f"E11 supabase {cid} {estado_indices}: plano {'com' if usa else 'sem'} índice da fato (conferido)")
+
                 def extras_srv(m, i, estado, sql=sql, conn=conn):
                     return {"tempo_servidor_ms": tempo_servidor_pg(conn, sql)}
 
                 base = dict(experimento="E11", tecnologia="supabase", formato=estado_indices, fracao_dados="recorte", consulta=cid,
-                            observacao=f"{OBS_REGIAO}; tempo_servidor_ms vem de um EXPLAIN ANALYZE logo depois da execução medida")
+                            observacao=f"{OBS_REGIAO}; tempo_servidor_ms vem de um EXPLAIN ANALYZE logo depois da execução medida"
+                                       + ("; consulta seletiva, plano conferido" if cid in SELETIVAS_PG else ""))
                 _rodar_db(base, lambda estado, sql=sql, conn=conn: len(conn.execute(sql).fetchall()), repeticoes,
                           lambda conn=conn: latencia_pg(conn), cancelar=conn.cancel, extras_fn=extras_srv)
             finally:
                 conn.close()
     if "mongodb_atlas" in tecnologias:
-        for cid in pipelines.PIPELINES:
+        ids = []
+        if conjunto in ("todas", "agregadas"):
+            ids += list(pipelines.PIPELINES)
+        if conjunto in ("todas", "seletivas"):
+            ids += list(SELETIVAS_MONGO)
+        for cid in ids:
             cliente, db = mongo()
             try:
+                if cid in SELETIVAS_MONGO:
+                    usa = usa_indice_mongo(db, SELETIVAS_MONGO[cid])
+                    if usa != com:
+                        raise RuntimeError(f"E11 mongo {cid} {estado_indices}: o plano vencedor {'não ' if com else ''}tem IXSCAN; revise o pipeline")
+                    ex.log(f"E11 mongo {cid} {estado_indices}: plano vencedor {'com' if usa else 'sem'} IXSCAN (conferido)")
+
                 def extras_srv(m, i, estado, cid=cid, db=db):
-                    return {"tempo_servidor_ms": tempo_servidor_mongo(db, cid)}
+                    return {"tempo_servidor_ms": _tempo_servidor_mongo_pipeline(db, cid)}
 
                 base = dict(experimento="E11", tecnologia="mongodb_atlas", formato=estado_indices, fracao_dados="recorte", consulta=cid,
-                            observacao=f"{OBS_REGIAO}; tempo_servidor_ms vem de um explain(executionStats) logo depois da execução medida")
-                _rodar_db(base, lambda estado, cid=cid, db=db: len(pipelines.executar(db, cid)), repeticoes,
+                            observacao=f"{OBS_REGIAO}; tempo_servidor_ms vem de um explain(executionStats) logo depois da execução medida"
+                                       + ("; consulta seletiva, plano conferido" if cid in SELETIVAS_MONGO else ""))
+                _rodar_db(base, lambda estado, cid=cid, db=db: _executar_mongo(db, cid), repeticoes,
                           lambda cliente=cliente: latencia_mongo(cliente), extras_fn=extras_srv)
             finally:
                 cliente.close()
 
 
-def e11(repeticoes: int, tecnologias: list[str] | None = None, **_) -> None:
+def e11(repeticoes: int, tecnologias: list[str] | None = None, conjunto: str = "todas", **_) -> None:
     """Mede com índices, apaga os índices, mede sem eles e RECRIA tudo (mesmo se algo falhar no meio)."""
     tecnologias = tecnologias or ["supabase", "mongodb_atlas"]
     evidencia: dict = {"inicio": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
-    _medir_estado_e11(repeticoes, "com_indices", tecnologias)
+    _medir_estado_e11(repeticoes, "com_indices", tecnologias, conjunto)
 
     conn_w = pg(escrita=True) if "supabase" in tecnologias else None
     cliente_w, db_w = mongo(escrita=True) if "mongodb_atlas" in tecnologias else (None, None)
@@ -301,7 +419,7 @@ def e11(repeticoes: int, tecnologias: list[str] | None = None, **_) -> None:
         if db_w is not None:
             apagar_indices_mongo(db_w, antes_mongo)
             ex.log("E11: índices do Mongo apagados (fato_celulas e municipios, menos _id_)")
-        _medir_estado_e11(repeticoes, "sem_indices", tecnologias)
+        _medir_estado_e11(repeticoes, "sem_indices", tecnologias, conjunto)
     finally:
         if conn_w:
             atuais = indices_pg(conn_w)
