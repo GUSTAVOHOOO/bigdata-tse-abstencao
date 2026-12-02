@@ -1,0 +1,8 @@
+# Dependências do painel (Streamlit Community Cloud lê este arquivo, que fica ao lado do arquivo principal).
+# Só entra o que o app usa. Python 3.11 ou 3.12 no deploy.
+streamlit==1.68.0
+plotly==7.2.0
+pandas==3.1.1
+numpy==2.4.6
+psycopg[binary]==3.3.9
+pymongo==4.20.2
