@@ -138,8 +138,11 @@ def testar_mongo() -> None:
 def testar_mongo_colecoes_reais() -> None:
     """Com o usuário somente leitura: `find` e `aggregate` nas coleções reais funcionam; escrita é recusada.
 
-    Só roda depois da carga (Task 7); sem as coleções, avisa e segue. As tentativas de escrita usam um
-    `_id` de teste e, se o banco as aceitasse por engano, o documento é apagado em seguida.
+    Só roda depois da carga (Task 7); sem as coleções, avisa e segue. As sondas que destroem ou criam
+    coisas (`drop`, `create_index`, `create_collection`) usam uma coleção de rascunho, `_intruso`, nunca
+    as coleções reais. As de escrita (`insert`, `update`, `delete`) usam um `_id` que não existe
+    (`intruso`). Se o banco aceitar alguma por engano, o teste falha e o usuário de carga (`etl_carga`)
+    desfaz o que ficou: apaga o documento `intruso` e a coleção `_intruso`.
     """
     nome_db = os.environ["MONGODB_DB"]
     carga = MongoClient(os.environ["MONGODB_URI"], serverSelectionTimeoutMS=15000)
@@ -158,22 +161,30 @@ def testar_mongo_colecoes_reais() -> None:
         checar("leitura faz aggregate em fato_celulas", len(agg) == 5)
         tentativas = {
             "insert_one": lambda: db["fato_celulas"].insert_one({"_id": "intruso"}),
-            "update_one": lambda: db["agg_uf_eleicao_turno"].update_one({}, {"$set": {"intruso": 1}}),
+            "update_one": lambda: db["agg_uf_eleicao_turno"].update_one({"_id": "intruso"}, {"$set": {"intruso": 1}}),
             "delete_one": lambda: db["municipios"].delete_one({"_id": "intruso"}),
-            "create_index": lambda: db["municipios"].create_index("intruso"),
-            "drop": lambda: db["agg_perfil_eleicao"].drop(),
+            "create_index": lambda: db["_intruso"].create_index("intruso"),
+            "drop": lambda: db["_intruso"].drop(),
             "create_collection": lambda: db.create_collection("_intruso"),
         }
+        aceitos = []
         for nome, tentar in tentativas.items():
             try:
                 tentar()
+                aceitos.append(nome)
                 checar(f"leitura NÃO executa {nome}", False, "comando foi aceito")
             except OperationFailure as e:
                 checar(f"leitura NÃO executa {nome}", True, f"código {e.code}")
-        # confere que nada vazou: nenhum intruso, nenhum campo novo, mesma contagem
+        if aceitos:  # limpeza com o usuário de carga, só se algo foi aceito por engano
+            alvo = carga[nome_db]
+            alvo["fato_celulas"].delete_many({"_id": "intruso"})
+            alvo["agg_uf_eleicao_turno"].update_many({"intruso": {"$exists": True}}, {"$unset": {"intruso": ""}})
+            alvo["_intruso"].drop()
+            print(f"  [limpeza] sobras de {aceitos} removidas com o usuário de carga")
         sobrou = carga[nome_db]["fato_celulas"].count_documents({"_id": "intruso"})
         campo = carga[nome_db]["agg_uf_eleicao_turno"].count_documents({"intruso": {"$exists": True}})
-        checar("nada foi gravado pelo usuário de leitura", sobrou == 0 and campo == 0 and "_intruso" not in carga[nome_db].list_collection_names())
+        sem_rascunho = "_intruso" not in carga[nome_db].list_collection_names()
+        checar("nada foi gravado pelo usuário de leitura", sobrou == 0 and campo == 0 and sem_rascunho)
     finally:
         leitura.close()
         carga.close()

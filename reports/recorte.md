@@ -16,7 +16,7 @@ As dimensões, `ibge_municipio_ano` e as três agregadas são copiadas da Gold c
 
 ## A fração e a conta
 
-O limite de cada banco é de 500 MB no Supabase e de 512 MB no MongoDB Atlas M0. A regra do projeto é escolher a maior fração, arredondada para baixo a um múltiplo de 0,005, que mantém os dois bancos dentro do limite com dimensões, IBGE, agregadas e índices. O piso é 0,005.
+O plano gratuito limita o Supabase a 500 MB e o MongoDB Atlas M0 a 512 MB, e o enunciado do trabalho pede no máximo cerca de 400 MB em cada serviço. A regra do projeto é escolher a maior fração, arredondada para baixo a um múltiplo de 0,005, que mantém cada banco em até cerca de 400 MB com dimensões, IBGE, agregadas e índices. No Mongo, a medida é `dataSize + indexSize` (o tamanho sem compressão, que o M0 conta contra os 512 MB); no Supabase, o tamanho do banco (`pg_database_size`). O piso é 0,005.
 
 ### Primeira conta (Task 6): 0,035
 
@@ -41,20 +41,20 @@ Medidas da carga final, com a fração 0,010 e os índices criados DEPOIS da ins
 
 | Coleção | Documentos | BSON (`dataSize`) | Armazenado (`storageSize`) | Índices |
 |---|---|---|---|---|
-| `fato_celulas` | 434.717 | 250,24 MB (575 bytes por documento) | 39,10 MB | 20,36 MB |
-| `municipios` | 5.571 | 5,54 MB | 1,39 MB | 0,23 MB |
-| `agg_uf_eleicao_turno` | 355 | 0,07 MB | 0,04 MB | 0,05 MB |
-| `agg_municipio_eleicao_turno` | 56.949 | 23,48 MB | 6,86 MB | 2,15 MB |
-| `agg_perfil_eleicao` | 3.045 | 0,89 MB | 0,21 MB | 0,14 MB |
-| Banco inteiro | 500.637 | 280,22 MB | 47,60 MB | 22,93 MB |
+| `fato_celulas` | 434.717 | 250,24 MB (575 bytes por documento) | 39,10 MB | 20,49 MB |
+| `municipios` | 5.571 | 5,54 MB | 2,76 MB | 0,32 MB |
+| `agg_uf_eleicao_turno` | 355 | 0,07 MB | 0,07 MB | 0,07 MB |
+| `agg_municipio_eleicao_turno` | 56.949 | 23,48 MB | 13,48 MB | 2,73 MB |
+| `agg_perfil_eleicao` | 3.045 | 0,89 MB | 0,41 MB | 0,18 MB |
+| Banco inteiro | 500.637 | 280,22 MB | 55,82 MB | 23,78 MB |
 
-O banco inteiro ocupa **303,15 MB** entre dados e índices sem compressão (`dataSize + indexSize`: 59,2% da cota de 512 MB, 96,8 MB abaixo da meta de 400 MB e 209 MB abaixo da cota) e 70,53 MB já comprimidos (`storageSize + indexSize`). Por documento da fato, o BSON tem 575 bytes (o piloto, sem o `_id` e o cabeçalho, deu 558,7) e o total entre dados e índices sem compressão é de 622 bytes. Os 237,6 bytes do piloto eram o pior caso de dois e mediam só o tamanho comprimido, que não é o que a cota conta.
+O banco inteiro ocupa **304,00 MB** entre dados e índices sem compressão (`dataSize + indexSize`: 59,4% da cota de 512 MB, 96,0 MB abaixo da meta de 400 MB e 208 MB abaixo da cota) e 79,60 MB já comprimidos (`storageSize + indexSize`). Por documento da fato, o BSON tem 575 bytes (o piloto, sem o `_id` e o cabeçalho, deu 558,7) e o total entre dados e índices sem compressão é de 623 bytes. Os 237,6 bytes do piloto eram o pior caso de dois e mediam só o tamanho comprimido, que não é o que a cota conta.
 
 ### Conta final
 
-Cada documento da fato custa 622 bytes entre dados e índices sem compressão, e as coleções auxiliares ocupam 33,3 MB. Na fração `f`, o banco tem `622 × 43.404.730 × f + 33,3 MB`:
+Cada documento da fato custa 623 bytes entre dados e índices sem compressão (250,24 MB de dados e 20,49 MB de índices em 434.717 documentos), e as quatro coleções auxiliares ocupam 33,3 MB (29,99 MB de dados e 3,29 MB de índices, o campo `colecoes_auxiliares_mb` de `mongodb/tamanho.json`). Na fração `f`, o banco tem `623 × 43.404.730 × f + 33,3 MB`. Os tamanhos de índice e de armazenamento oscilam um pouco de uma leitura para outra do Atlas (o índice das auxiliares deu 2,57 MB numa leitura e 3,29 MB noutra); os números acima são os da leitura mais recente:
 
-- Meta de 400 MB: (400 − 33,3) ÷ (622 × 43.404.730) = 0,0136, que arredondado para baixo a um múltiplo de 0,005 é **0,010**.
+- Meta de 400 MB: (400 − 33,3) ÷ (623 × 43.404.730) = 0,0136, que arredondado para baixo a um múltiplo de 0,005 é **0,010**.
 - Limite de 512 MB do M0: 0,0177, o que daria 0,015 (438,49 MB medidos, descartado pelos motivos acima).
 
 A fração é **0,010** nos dois bancos, porque o Supabase e o Mongo precisam ter a mesma amostra. O Supabase ficou em 89,21 MB.
@@ -111,7 +111,7 @@ A carga apaga as tabelas uma a uma (`drop table if exists dw.<tabela> cascade`),
 | Índices (`indices.sql`) | 1,1 |
 | `grant` e `analyze` | 0,6 |
 
-Tamanho final (`supabase/tamanho.csv`): a `fato_recorte` ocupa 59,60 MB (36,90 de dados e 22,67 de índices, 137,1 bytes por linha, com 7 índices), `agg_municipio_eleicao_turno` 11,86 MB, `ibge_municipio_ano` 4,27 MB, `agg_perfil_eleicao` 0,95 MB, `dim_local` 0,84 MB e as demais tabelas menos de 0,1 MB. O banco inteiro tem 89,21 MB, abaixo dos 380 MB da regra e dos 500 MB do plano.
+Tamanho final (`supabase/tamanho.csv`): a `fato_recorte` ocupa 59,60 MB (36,90 de dados e 22,67 de índices, 137,1 bytes por linha, com 7 índices), `agg_municipio_eleicao_turno` 11,86 MB, `ibge_municipio_ano` 4,27 MB, `agg_perfil_eleicao` 0,95 MB, `dim_local` 0,84 MB e as demais tabelas menos de 0,1 MB. O banco inteiro tem 89,21 MB, abaixo da meta de 400 MB e dos 500 MB do plano.
 
 ## Carga no MongoDB Atlas
 

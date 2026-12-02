@@ -6,25 +6,29 @@
     "objects": 500637,
     "avgObjSize": 559.7291610488238,
     "dataSize": 280221128,
-    "storageSize": 47599616,
+    "storageSize": 55816192,
     "indexes": 12,
-    "indexSize": 22929408
+    "indexSize": 23781376
   },
-  "storageSize_mais_indexSize_mb": 70.53,
+  "dataSize_mais_indexSize_mb": 304.0,
   "limite_mb": 400,
   "dentro_da_meta": true,
-  "dataSize_mais_indexSize_mb": 303.15,
   "cota_m0_mb": 512,
   "dentro_da_cota_m0": true,
+  "storageSize_mais_indexSize_mb": 79.6,
+  "colecoes_auxiliares_mb": {
+    "dataSize": 29.99,
+    "indices": 3.29
+  },
   "colecoes": {
     "fato_celulas": {
       "documentos": 434717,
       "size": 250235907,
       "avgObjSize": 575,
       "storageSize": 39096320,
-      "totalIndexSize": 20357120,
+      "totalIndexSize": 20488192,
       "indexSizes": {
-        "_id_": 13008896,
+        "_id_": 13139968,
         "tempo.ano_1_local.uf_1": 2830336,
         "tempo.ano_1_perfil.faixa_1": 2404352,
         "tempo.ano_1_tempo.turno_1": 2113536
@@ -34,10 +38,10 @@
       "documentos": 5571,
       "size": 5540458,
       "avgObjSize": 994,
-      "storageSize": 1388544,
-      "totalIndexSize": 229376,
+      "storageSize": 2756608,
+      "totalIndexSize": 315392,
       "indexSizes": {
-        "_id_": 188416,
+        "_id_": 274432,
         "uf_1": 40960
       }
     },
@@ -45,10 +49,10 @@
       "documentos": 355,
       "size": 70339,
       "avgObjSize": 198,
-      "storageSize": 36864,
-      "totalIndexSize": 49152,
+      "storageSize": 69632,
+      "totalIndexSize": 65536,
       "indexSizes": {
-        "_id_": 28672,
+        "_id_": 45056,
         "ano_1_nr_turno_1_sg_uf_1": 20480
       }
     },
@@ -56,10 +60,10 @@
       "documentos": 56949,
       "size": 23482471,
       "avgObjSize": 412,
-      "storageSize": 6864896,
-      "totalIndexSize": 2154496,
+      "storageSize": 13479936,
+      "totalIndexSize": 2732032,
       "indexSizes": {
-        "_id_": 1593344,
+        "_id_": 2170880,
         "ano_1_nr_turno_1_sg_uf_1": 561152
       }
     },
@@ -67,10 +71,10 @@
       "documentos": 3045,
       "size": 891953,
       "avgObjSize": 292,
-      "storageSize": 212992,
-      "totalIndexSize": 139264,
+      "storageSize": 413696,
+      "totalIndexSize": 180224,
       "indexSizes": {
-        "_id_": 98304,
+        "_id_": 139264,
         "ano_1_nr_turno_1_faixa_etaria_agrupada_1": 40960
       }
     }

@@ -4,7 +4,7 @@ Lê os Parquets de `data/gold/servico/` (os mesmos que foram para o Supabase) e 
 `fato_celulas` (um documento por linha da fato, com as dimensões embutidas), `municipios` (`_id` =
 código IBGE, com o IBGE por ano) e as três agregadas. A carga é idempotente: apaga e recria cada
 coleção, insere em lotes (`insert_many(ordered=False)`) e só DEPOIS cria os índices, que ficam bem
-menores assim (com os índices criados antes, o M0 passaria de 497 MB).
+menores assim (com os índices criados antes, o piloto da Task 6 estimava 317 bytes por documento, contra 220 com eles depois).
 
 Credenciais: `MONGODB_URI` (usuário `etl_carga`) e `MONGODB_DB` vêm do `.env`; nada disso é impresso.
 
@@ -31,7 +31,7 @@ RAIZ = AQUI.parent
 DIMENSOES = ["dim_tempo", "dim_local", "dim_faixa_etaria", "dim_escolaridade", "dim_perfil_demografico"]
 AGREGADAS = ["agg_uf_eleicao_turno", "agg_municipio_eleicao_turno", "agg_perfil_eleicao"]
 COLECOES = ["fato_celulas", "municipios", *AGREGADAS]
-LIMITE_MB = 400  # meta da regra do projeto: storageSize + indexSize
+LIMITE_MB = 400  # meta do projeto: dataSize + indexSize (o tamanho sem compressão, que é o que o M0 conta)
 COTA_M0_MB = 512  # cota do M0: bloqueia a escrita ao chegar a ~512 MB de dataSize + indexSize
 PEDACO_FATO = 100_000  # linhas da fato lidas do Parquet por vez (a conversão em documentos é por pedaço)
 
@@ -166,9 +166,10 @@ def _linhas_esperadas(pasta: Path, colecao: str, dims: dict[str, pd.DataFrame]) 
 def medir_tamanho(db, tempos: dict[str, float] | None = None, espera: int = 75) -> dict:
     """`dbStats` e `collStats` de cada coleção. Espera o checkpoint do WiredTiger (~60 s) antes de medir.
 
-    A meta da regra é `storageSize + indexSize` abaixo de 400 MB. Mas o que o Atlas M0 bloqueia é o
-    tamanho SEM compressão: a carga de 0,035 parou com `dataSize` = 512,08 MB ("over your space quota").
-    Por isso o arquivo traz também `dataSize + indexSize`, que é a conta que vale para a cota de 512 MB.
+    A conta do projeto é `dataSize + indexSize` (o tamanho sem compressão) abaixo de 400 MB: é o que o
+    Atlas M0 conta contra a cota de 512 MB (a carga de 0,035 parou com `dataSize` = 512,08 MB, "over your
+    space quota"). `dentro_da_meta` e `dentro_da_cota_m0` usam essa soma. O tamanho comprimido
+    (`storageSize + indexSize`) fica no arquivo só como informação.
     """
     time.sleep(espera)
     banco = db.command("dbStats")
@@ -183,34 +184,49 @@ def medir_tamanho(db, tempos: dict[str, float] | None = None, espera: int = 75) 
             "totalIndexSize": st["totalIndexSize"],
             "indexSizes": st.get("indexSizes", {}),
         }
-    total = banco["storageSize"] + banco["indexSize"]
+    sem_compressao = (banco["dataSize"] + banco["indexSize"]) / 1e6
+    auxiliares = [colecoes[n] for n in COLECOES if n != "fato_celulas"]
     manifesto = RAIZ / "data" / "gold" / "servico" / "manifesto.json"
     fracao = json.loads(manifesto.read_text(encoding="utf-8"))["fracao"] if manifesto.exists() else None
     return {
         "fracao": fracao,
         "dbStats": {k: banco[k] for k in ("collections", "views", "objects", "avgObjSize", "dataSize", "storageSize", "indexes", "indexSize", "totalSize") if k in banco},
-        "storageSize_mais_indexSize_mb": round(total / 1e6, 2),
+        "dataSize_mais_indexSize_mb": round(sem_compressao, 2),
         "limite_mb": LIMITE_MB,
-        "dentro_da_meta": total / 1e6 < LIMITE_MB,
-        "dataSize_mais_indexSize_mb": round((banco["dataSize"] + banco["indexSize"]) / 1e6, 2),
+        "dentro_da_meta": sem_compressao < LIMITE_MB,
         "cota_m0_mb": COTA_M0_MB,
-        "dentro_da_cota_m0": (banco["dataSize"] + banco["indexSize"]) / 1e6 < COTA_M0_MB,
+        "dentro_da_cota_m0": sem_compressao < COTA_M0_MB,
+        "storageSize_mais_indexSize_mb": round((banco["storageSize"] + banco["indexSize"]) / 1e6, 2),
+        "colecoes_auxiliares_mb": {
+            "dataSize": round(sum(c["size"] for c in auxiliares) / 1e6, 2),
+            "indices": round(sum(c["totalIndexSize"] for c in auxiliares) / 1e6, 2),
+        },
         "colecoes": colecoes,
         "segundos": {k: round(v, 1) for k, v in (tempos or {}).items()},
     }
 
 
 def main() -> None:
-    pasta = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/gold/servico")
+    """`python -m mongodb.carga [pasta]` carrega e mede; `python -m mongodb.carga --medir` só mede."""
+    medir = "--medir" in sys.argv
+    argumentos = [a for a in sys.argv[1:] if a != "--medir"]
+    pasta = Path(argumentos[0]) if argumentos else Path("data/gold/servico")
     cliente, db = conectar()
-    tempos = carregar(pasta=pasta, db=db)
-    print("[carga] medindo o tamanho (espera o checkpoint do WiredTiger)...", flush=True)
-    tamanho = medir_tamanho(db, tempos)
     destino = AQUI / "tamanho.json"
+    if medir:  # sem recarregar: só lê dbStats e collStats e mantém os tempos da última carga
+        tempos = json.loads(destino.read_text(encoding="utf-8")).get("segundos", {}) if destino.exists() else {}
+        espera = 2
+    else:
+        tempos = carregar(pasta=pasta, db=db)
+        espera = 75
+        print("[carga] medindo o tamanho (espera o checkpoint do WiredTiger)...", flush=True)
+    tamanho = medir_tamanho(db, tempos, espera=espera)
     destino.write_text(json.dumps(tamanho, indent=2, ensure_ascii=False), encoding="utf-8")
     print(
-        f"[carga] storageSize + indexSize = {tamanho['storageSize_mais_indexSize_mb']} MB "
-        f"(meta < {LIMITE_MB} MB); gravado em {destino.relative_to(RAIZ)}"
+        f"[carga] dataSize + indexSize = {tamanho['dataSize_mais_indexSize_mb']} MB "
+        f"(meta < {LIMITE_MB} MB, dentro da meta: {tamanho['dentro_da_meta']}; cota do M0 {COTA_M0_MB} MB); "
+        f"comprimido (informativo): {tamanho['storageSize_mais_indexSize_mb']} MB; "
+        f"gravado em {destino.relative_to(RAIZ)}"
     )
     cliente.close()
 

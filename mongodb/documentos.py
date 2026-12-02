@@ -56,7 +56,7 @@ def fato_para_documentos(fato: pd.DataFrame, dims: dict[str, pd.DataFrame]) -> I
 
     `dims` traz as cinco dimensões da Gold (`dim_tempo`, `dim_local`, `dim_faixa_etaria`,
     `dim_escolaridade` e `dim_perfil_demografico`). Quem chama pode passar a fato em pedaços para
-    não manter 1,5 milhão de linhas juntas na memória.
+    não manter todas as linhas da fato juntas na memória.
     """
     f = fato.drop(columns=["ano"], errors="ignore")  # o ano certo vem de dim_tempo
     for nome, chave in _DIMENSOES.items():
