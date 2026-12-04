@@ -1,5 +1,9 @@
 # Abstenção eleitoral no Brasil (TSE 2012 a 2024 + IBGE): Big Data, Partes 1 e 2
 
+> **Relatório integrado (PDF):** **[`reports/relatorio.pdf`](reports/relatorio.pdf)**
+>
+> Versões alternativas: [`reports/relatorio.docx`](reports/relatorio.docx) | [`reports/relatorio.md`](reports/relatorio.md) | [Relatório da Parte 1 (`reports/relatorio_parte1.md`)](reports/relatorio_parte1.md)
+
 Projeto da disciplina de Big Data sobre comparecimento e abstenção nas eleições brasileiras. A base é o perfil de comparecimento e abstenção do TSE, cruzado com população, PIB e lista de municípios do IBGE.
 
 A Parte 1 (coleta, EDA, limpeza e visualizações) trata 2018 a 2024 com pandas e DuckDB: 31.633.820 linhas, 8,3 GB em CSV. A Parte 2 leva a série de 2012 a 2024 para um cluster Hadoop e Spark em Docker, organiza os dados em camadas Bronze, Silver e Gold (esquema estrela com 43.404.730 células de perfil na fato), publica uma amostra de 1% da fato e as tabelas agregadas no Supabase (PostgreSQL) e no MongoDB Atlas, mostra tudo num painel Streamlit e mede o desempenho de cada tecnologia em 12 experimentos. A Bronze tem 57.763.381 linhas brutas, contando o perfil do eleitorado de 2024, que entra como fonte complementar para passar de 50 milhões.
@@ -201,7 +205,12 @@ A suíte do host passa com 191 testes e 1 pulado. O pulado é o módulo de `test
 
 ## Relatório
 
-O relatório integrado é escrito em `reports/relatorio.md`. O DOCX vem do pypandoc, com o estilo de `reports/referencia_relatorio.docx` (margens e tamanhos de fonte), e o PDF é exportado pelo Word:
+- **Relatório integrado em PDF:** **[`reports/relatorio.pdf`](reports/relatorio.pdf)**
+- **Relatório integrado em DOCX:** [`reports/relatorio.docx`](reports/relatorio.docx)
+- **Fonte em Markdown:** [`reports/relatorio.md`](reports/relatorio.md)
+- **Relatório original da Parte 1:** [`reports/relatorio_parte1.md`](reports/relatorio_parte1.md)
+
+O relatório integrado é escrito em `reports/relatorio.md`. O DOCX vem do pypandoc, com o estilo de `reports/referencia_relatorio.docx` (margens e tamanhos de fonte), e o PDF (`reports/relatorio.pdf`) é exportado pelo Word:
 
 ```bash
 cd reports
@@ -215,7 +224,7 @@ Depois, no Word: abrir `relatorio.docx` e salvar como PDF. O relatório da Parte
 | Item do enunciado | Onde está |
 |---|---|
 | Notebooks | [`notebooks/01_ingestao` a `06_visualizacoes`](notebooks/), mais a Parte 1 revisada em [`etapa1.ipynb`](notebooks/etapa1.ipynb) |
-| Relatório integrado (até 20 páginas, sem anexos) | [PDF](reports/relatorio.pdf), [DOCX](reports/relatorio.docx) e [fonte em Markdown](reports/relatorio.md); [relatório da Parte 1](reports/relatorio_parte1.md) |
+| Relatório integrado (até 20 páginas, sem anexos) | **[`reports/relatorio.pdf`](reports/relatorio.pdf)**, [`reports/relatorio.docx`](reports/relatorio.docx) e [`reports/relatorio.md`](reports/relatorio.md); [relatório da Parte 1](reports/relatorio_parte1.md) |
 | Painel Streamlit | código em [`app/`](app/) com `requirements.txt`; link: `<a preencher no deploy>` |
 | Apresentação de 15 minutos | a fazer, depois da entrega do relatório |
 | Código e scripts de ingestão, carga e benchmark | [`hdfs/`](hdfs/), [`spark/`](spark/), [`warehouse/`](warehouse/), [`supabase/`](supabase/), [`mongodb/`](mongodb/), [`benchmarks/`](benchmarks/) |
